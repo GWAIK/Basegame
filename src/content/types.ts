@@ -122,12 +122,12 @@ export interface LevelLockDef extends LockDef {
 export interface LevelDef {
   /**
    * Unique across the game. "chapter-1/level-2" for a level inside a chapter,
-   * the folder name ("menu") for a level in content/levels.
+   * the folder name ("menu") for a level in content/levels-utility.
    */
   id: string;
   /** The folder name, such as "level-2". Unique inside its chapter. */
   localId: string;
-  /** The chapter folder name, or null for the menu and test levels in content/levels. */
+  /** The chapter folder name, or null for the menu and test levels in content/levels-utility. */
   chapterId: string | null;
   /** Folder that relative asset paths start from, such as /content/chapters/chapter-1/levels/level-2. */
   dir: string;

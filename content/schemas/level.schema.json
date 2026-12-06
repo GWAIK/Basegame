@@ -17,7 +17,7 @@
     },
     "timer": {
       "enum": ["countdown", "racing", "none"],
-      "description": "The level clock. countdown is the one-minute corner clock (default in a chapter). racing is the huge red clock in the middle. none hides it (default in content/levels)."
+      "description": "The level clock. countdown is the one-minute corner clock (default in a chapter). racing is the huge red clock in the middle. none hides it (default in content/levels-utility)."
     },
     "ambience": {
       "$ref": "#/definitions/cue",

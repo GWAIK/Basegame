@@ -40,7 +40,7 @@ content/
         level-1/
       story/
         level-1.ink       this chapter's knots, one file per level
-  levels/                 levels outside any chapter
+  levels-utility/         levels outside any chapter: the menu, test benches
     menu/
     level-sandbox-lock/
   story/
@@ -56,7 +56,7 @@ content/
 
 Everything here is found automatically. A new chapter is a folder with a `chapter.json`, a new level is a folder with a `level.json`, and a new `.ink` file in a chapter's `story/` folder is included by itself. No code change, and nothing to register. Pictures and sounds go in `shared/` when another level uses them too.
 
-A level inside a chapter has a full id made of both folder names: `chapter-1/level-2`. A level in `content/levels` keeps its folder name: `menu`.
+A level inside a chapter has a full id made of both folder names: `chapter-1/level-2`. A level in `content/levels-utility` keeps its folder name: `menu`.
 
 Images can be PNG, JPG, or WEBP. An animated WebP loops by itself at the timing stored in the file, including in Safari. Sound files can be MP3, OGG, WAV, or M4A.
 
@@ -107,7 +107,7 @@ Put the image in `content/shared/backgrounds/`, then add an entry to `scenes` in
 | --- | --- |
 | `startScene` | Scene opened when the level starts. Defaults to the first one |
 | `name` | Label in the debug panel |
-| `timer` | `countdown` is the one-minute clock, the default in a chapter. `racing` is the huge red clock. `none` hides it, the default in `content/levels` |
+| `timer` | `countdown` is the one-minute clock, the default in a chapter. `racing` is the huge red clock. `none` hides it, the default in `content/levels-utility` |
 | `ambience` | Looping background sound. On a scene, it replaces the level's ambience |
 | `fit` | `cover` fills the screen and crops the edges. `contain` shows the whole image, with bars around it |
 | `background` | Image path. Leave it out for a dark placeholder |
@@ -183,7 +183,7 @@ The state lasts until the page reloads, like before. `game.state.snapshot()` and
 
 ### Menu
 
-The game opens `content/levels/menu` when that folder exists. It is a normal level. The title is a `texts` line, and Play, Settings, and Quit are triggers with a `label`. Settings is another scene in the same level, with Fullscreen, a Back button, and a smaller Dev mode button. Fullscreen uses `{ "fullscreen": true }` and the button reads On or Off. Escape leaves fullscreen as well. Start Focus uses `{ "focus": true }`, Shop uses `{ "shop": true }`. Quit uses `{ "quit": true }`. Dev mode uses `{ "dev": true }` and shows the debug panel, including in a published build. Change the words, positions, and sounds in that `level.json`.
+The game opens `content/levels-utility/menu` when that folder exists. It is a normal level. The title is a `texts` line, and Play, Settings, and Quit are triggers with a `label`. Settings is another scene in the same level, with Fullscreen, a Back button, and a smaller Dev mode button. Fullscreen uses `{ "fullscreen": true }` and the button reads On or Off. Escape leaves fullscreen as well. Start Focus uses `{ "focus": true }`, Shop uses `{ "shop": true }`. Quit uses `{ "quit": true }`. Dev mode uses `{ "dev": true }` and shows the debug panel, including in a published build. Change the words, positions, and sounds in that `level.json`.
 
 ### Sound and clicks
 
@@ -253,7 +253,7 @@ Each arrow turns its wheel one step, and a click on a wheel turns it forward. Th
 
 Code can listen too: `game.events.on('lock:solved', ({ levelId, lockId }) => …)`. `lock:open` and `lock:close` exist as well. Solved locks and wheel positions last until the page reloads, like the rest of the progression.
 
-`content/levels/level-sandbox-lock` is a test bench for this. In development, `http://localhost:5173/?level=level-sandbox-lock` opens it directly. `?level=chapter-1/level-3` opens a chapter level the same way. The scene tools have Reset locks under Locks.
+`content/levels-utility/level-sandbox-lock` is a test bench for this. In development, `http://localhost:5173/?level=level-sandbox-lock` opens it directly. `?level=chapter-1/level-3` opens a chapter level the same way. The scene tools have Reset locks under Locks.
 
 ### Place a character
 

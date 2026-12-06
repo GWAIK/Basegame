@@ -121,7 +121,7 @@ export class StageScene extends Scene {
     this.layout();
   }
 
-  /** Lays out every frame, so live camera tuning in the debug panel applies at once. */
+  /** Lays out every frame, so live camera tuning in the editor dock applies at once. */
   override update(deltaMS: number): void {
     for (const animation of this.animations) {
       animation.update(deltaMS);

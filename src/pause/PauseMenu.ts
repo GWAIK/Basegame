@@ -42,7 +42,7 @@ export class PauseMenu {
     this.layout();
   }
 
-  /** Reads button size and placement, so the debug panel applies while paused. */
+  /** Reads button size and placement, so the editor dock applies while paused. */
   update(): void {
     if (!this.root.visible) {
       return;

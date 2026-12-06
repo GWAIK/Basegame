@@ -151,7 +151,7 @@ export class DialogueBox {
     }
   }
 
-  /** Reads font, position, and the rule, so the debug panel applies while a line is up. */
+  /** Reads font, position, and the rule, so the editor dock applies while a line is up. */
   refresh(): void {
     if (this.root.visible) {
       this.layout();

@@ -25,7 +25,7 @@ interface Drag {
  * Click boxes for one scene.
  * Parent root to the scene, then set onActivate to what a click does.
  * A trigger with a label draws a button. Without a label the box stays invisible.
- * With the debug panel's Show boxes on, a click selects a box instead:
+ * With the editor dock's Show boxes on, a click selects a box instead:
  * drag the box to move it, drag a handle to resize it.
  */
 export class Triggers {

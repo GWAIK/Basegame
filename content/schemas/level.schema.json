@@ -101,7 +101,7 @@
         },
         "triggers": {
           "type": "array",
-          "description": "Click boxes, in pixels of the background. A label draws a button. Without a label the box is invisible. The debug panel can draw every box.",
+          "description": "Click boxes, in pixels of the background. A label draws a button. Without a label the box is invisible. The editor dock (Shift+F6) can draw every box.",
           "items": { "$ref": "#/definitions/trigger" }
         },
         "texts": {
@@ -234,7 +234,7 @@
             "dev": {
               "type": "boolean",
               "const": true,
-              "description": "Shows or hides the debug panel and the scene tools. Works in a published build."
+              "description": "Shows or hides the editor dock (same as Shift+F6). Works in a published build."
             }
           }
         },

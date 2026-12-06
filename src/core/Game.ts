@@ -11,7 +11,7 @@ import { DialogueBox } from '../dialogue/DialogueBox';
 import { DialogueManager } from '../dialogue/DialogueManager';
 import { LockScreen, type LockCloseReason } from '../lock/LockScreen';
 import { LockStore } from '../lock/LockStore';
-import { isPauseKey, PAUSE_CONFIG, PAUSE_KEYS } from '../pause/PauseConfig';
+import { isPauseKey, PAUSE_CONFIG } from '../pause/PauseConfig';
 import { PauseMenu } from '../pause/PauseMenu';
 import { StageScene } from '../scenes/StageScene';
 import { FocusScreen } from '../focus/FocusScreen';
@@ -428,6 +428,10 @@ export class Game {
     this.audio.setMasterVolume(volume);
   }
 
+  get masterVolume(): number {
+    return this.audio.volume;
+  }
+
   get isTimerHeld(): boolean {
     return this.levelTimer.isHeld;
   }
@@ -723,9 +727,6 @@ export class Game {
       }
       if (event.code === 'Space') {
         event.preventDefault();
-      }
-      if (PAUSE_KEYS.listening) {
-        return;
       }
       if (!this.sessionEnding && isPauseKey(event.code) && (this.paused || this.isPlaying())) {
         event.preventDefault();
@@ -1330,5 +1331,5 @@ function choiceNumber(code: string): number | null {
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
 }

@@ -72,7 +72,7 @@ export type ActionDef =
 /**
  * A click box. x and y are its center, in pixels of the background.
  * A click runs its actions. A label draws a button; without one the box stays invisible.
- * once removes the box after that click. The debug panel can draw every box.
+ * once removes the box after that click. The editor dock (Shift+F6) can draw every box.
  */
 export interface TriggerDef {
   id: string;

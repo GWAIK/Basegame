@@ -1,5 +1,5 @@
 /**
- * Live values for the spoken line. The debug panel writes these.
+ * Live values for the spoken line. The editor dock (Play tab) writes these.
  * The box is centered on the screen. bottom is the gap under the text.
  */
 export const DIALOGUE_CONFIG = {

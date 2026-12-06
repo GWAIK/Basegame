@@ -77,6 +77,11 @@ export class StageScene extends Scene {
     this.triggers.setSpentTriggers(ids);
   }
 
+  /** Triggers whose "requires" fails right now. The game updates this when the state changes. */
+  setGatedTriggers(ids: ReadonlySet<string>): void {
+    this.triggers.setGatedTriggers(ids);
+  }
+
   consumeTrigger(id: string): void {
     this.triggers.consume(id);
   }

@@ -1,0 +1,26 @@
+{
+  "$schema": "../../schemas/chapter.schema.json",
+  "name": "One Minute",
+  "levels": [
+    { "id": "level-0" },
+    {
+      "id": "level-1",
+      "gates": [
+        { "requires": { "item.wireless-mouse": true }, "message": "Try buying something in the shop first." }
+      ]
+    },
+    {
+      "id": "level-2",
+      "gates": [
+        { "requires": { "item.wireless-mouse": true }, "message": "Try buying something in the shop first." }
+      ]
+    },
+    {
+      "id": "level-3",
+      "gates": [
+        { "requires": { "item.wireless-mouse": true }, "message": "Try buying something in the shop first." },
+        { "requires": { "item.night-study": true }, "message": "There's no more room for you there." }
+      ]
+    }
+  ]
+}

@@ -16,6 +16,7 @@ export function createDebugPanel(game: Game): GUI {
   addNavigation(gui, game);
   addDialogues(gui, game);
   addEvents(gui, game);
+  addState(gui, game);
   addTriggers(gui);
   addAudio(gui, game);
   addCamera(gui, game);
@@ -30,7 +31,7 @@ function addNavigation(gui: GUI, game: Game): void {
   const folder = gui.addFolder('Location');
   const levelChoices: Record<string, string> = {};
   for (const level of game.content.levels) {
-    levelChoices[level.name] = level.id;
+    levelChoices[level.label] = level.id;
   }
 
   const state = {
@@ -72,6 +73,13 @@ function addNavigation(gui: GUI, game: Game): void {
     }
     sceneController?.updateDisplay();
   });
+}
+
+/** The game state: shop items, chapter days, locks, triggers, and Ink facts. */
+function addState(gui: GUI, game: Game): void {
+  const folder = gui.addFolder('State');
+  folder.add({ log: () => console.table(game.state.snapshot()) }, 'log').name('Log state');
+  folder.close();
 }
 
 function addDialogues(gui: GUI, game: Game): void {

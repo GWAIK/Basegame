@@ -5,7 +5,8 @@ export interface StoryApi {
   story: Story;
   knotId: string;
   selectKnot: (knotId: string) => void;
-  addLevel: () => void;
+  addChapter: () => void;
+  addLevel: (chapter: number) => void;
   setLevelNumber: (levelId: string, number: number) => void;
   removeLevel: (levelId: string) => void;
   addKnot: (levelId: string) => void;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { duplicateKnotNames, findKnot, knotName } from "../model/story.ts";
+import { duplicateKnotNames, findKnot, knotName, levelFilePath } from "../model/story.ts";
 import { exportStory } from "../model/exportInk.ts";
 import { useStory } from "../state/useStory.ts";
 import { BlockList } from "./BlockList.tsx";
@@ -25,7 +25,7 @@ export function KnotEditor() {
   const name = knotName(found.level, found.knot);
   const clash = duplicateKnotNames(api.story).has(name);
   const files = exportStory(api.story);
-  const levelFile = files.find((file) => file.path === `levels/level-${found.level.number}.ink`);
+  const levelFile = files.find((file) => file.path === levelFilePath(found.level));
   return (
     <main className="flex h-full min-h-0 min-w-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-6">

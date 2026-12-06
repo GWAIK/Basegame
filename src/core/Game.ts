@@ -3,6 +3,7 @@ import { AssetLoader } from '../assets/AssetLoader';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { Camera } from '../camera/Camera';
 import type { ContentLibrary } from '../content/ContentLibrary';
+import { ChapterCard } from '../chapter/ChapterCard';
 import type { ActionDef, LevelDef, LevelLockDef, SceneDef, TriggerDef } from '../content/types';
 import { devTools, setDevToolsEnabled } from '../debug/devTools';
 import type { InkEffect } from '../dialogue/inkTags';
@@ -14,14 +15,18 @@ import { isPauseKey, PAUSE_CONFIG, PAUSE_KEYS } from '../pause/PauseConfig';
 import { PauseMenu } from '../pause/PauseMenu';
 import { StageScene } from '../scenes/StageScene';
 import { FocusScreen } from '../focus/FocusScreen';
-import { buyInShopFirstMessage, dayCompleteMessage, noRoomThereMessage, DAY_COINS } from '../popup/dayReward';
+import { dayCompleteMessage, DAY_COINS } from '../popup/dayReward';
 import { Popup } from '../popup/Popup';
 import { Progression } from '../progression/Progression';
-import { NIGHT_STUDY_ID, WIRELESS_MOUSE_ID } from '../shop/catalog';
+import { shopItem } from '../shop/catalog';
 import { ShopScreen } from '../shop/ShopScreen';
 import { Wallet } from '../shop/Wallet';
+import { meetsAll } from '../state/conditions';
+import { GameState } from '../state/GameState';
+import { bindInkState } from '../state/inkBridge';
 import { LevelTimer } from '../timer/LevelTimer';
-import { TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS } from '../timer/TimerConfig';
+import { LEVEL_SCRIPTS } from '../levels/registry';
+import type { LevelContext, LevelScript, SideArrow } from '../levels/LevelScript';
 import { LoadingScreen } from '../load/LoadingScreen';
 import { LookTransition } from '../hud/LookTransition';
 import { SideArrows } from '../hud/SideArrows';
@@ -31,7 +36,8 @@ import type { Scene } from './Scene';
 
 /**
  * Owns the PixiJS application and everything that outlives a scene:
- * camera, dialogue, assets, content, and the event bus.
+ * camera, dialogue, assets, content, the game state, and the event bus.
+ * What a single level does on its own lives in src/levels, not here.
  *
  * stage
  *   play   <- blurred and frozen while paused
@@ -42,6 +48,8 @@ import type { Scene } from './Scene';
 export class Game {
   readonly events = new EventBus<GameEvents>();
   readonly assets = new AssetLoader();
+  /** Everything the player has done. See GameState for the keys. */
+  readonly state = new GameState();
 
   private readonly app = new Application();
   private readonly play = new Container({ label: 'play' });
@@ -54,10 +62,11 @@ export class Game {
   private readonly levelTimer = new LevelTimer();
   private readonly sideArrows = new SideArrows();
   private readonly lookTransition = new LookTransition();
-  private readonly progression = new Progression();
-  private readonly wallet = new Wallet();
+  private readonly progression: Progression;
+  private readonly wallet = new Wallet(this.state);
   private readonly shop = new ShopScreen(this.wallet);
   private readonly focusScreen = new FocusScreen();
+  private readonly chapterCard = new ChapterCard();
   private readonly popup = new Popup();
   /** Wheels and solved flags of every lock, for this launch. */
   private readonly lockStore = new LockStore();
@@ -73,8 +82,6 @@ export class Game {
 
   private scene: Scene | null = null;
   private currentLocation: SceneLocation | null = null;
-  /** level/scene/trigger ids that already ran. Cleared when the page reloads. */
-  private readonly spentTriggers = new Set<string>();
   private loadToken = 0;
   private actionToken = 0;
   private focusToken = 0;
@@ -88,18 +95,22 @@ export class Game {
   private keepTimer = false;
   /** The minute ran out. Fade, narrate, then leave for the menu. */
   private sessionEnding = false;
-  /** Level 1 has already snapped Iris's head up this visit. */
-  private level1Caught = false;
-  /** Level 3 has already glitched Iris out of the room this visit. */
-  private level3Glitched = false;
-  /** First side-arrow click started the ten-second look countdown. */
-  private level3LookWait = false;
-  private level3LookElapsed = 0;
+  /** The script of the level being played, made fresh on each visit. */
+  private levelScript: { levelId: string; script: LevelScript } | null = null;
   private dialogueToken = 0;
   private cursorNormal = 'auto';
   private cursorInteract = 'pointer';
 
-  constructor(readonly content: ContentLibrary) {}
+  constructor(readonly content: ContentLibrary) {
+    this.progression = new Progression(this.state, content);
+    if (content.story) {
+      bindInkState(content.story, this.state);
+    }
+    this.state.onChange((key, value) => {
+      this.events.emit('state:change', { key, value });
+      this.refreshGatedTriggers();
+    });
+  }
 
   get location(): SceneLocation | null {
     return this.currentLocation;
@@ -137,6 +148,7 @@ export class Game {
       this.shop.root,
       this.lockScreen.root,
       this.focusScreen.root,
+      this.chapterCard.root,
       this.popup.root,
     );
     if (loading) {
@@ -167,16 +179,10 @@ export class Game {
       if (url) {
         this.audio.playSound(url, 0.55);
       }
-      if (itemId === WIRELESS_MOUSE_ID) {
-        this.progression.unlockMouse();
+      const message = shopItem(itemId)?.boughtMessage;
+      if (message) {
         this.shop.close();
-        void this.popup.show({
-          text: 'You can now interact with the world using your mouse.',
-        });
-        return;
-      }
-      if (itemId === NIGHT_STUDY_ID) {
-        this.progression.unlockNightStudy();
+        void this.popup.show({ text: message });
       }
     };
     this.handleResize();
@@ -188,9 +194,10 @@ export class Game {
         this.sideArrows.update(ticker.deltaMS);
         this.lookTransition.update(ticker.deltaMS);
         this.focusScreen.update(ticker.deltaMS);
+        this.chapterCard.update(ticker.deltaMS);
         this.lockScreen.update(ticker.deltaMS);
         this.scene?.update(ticker.deltaMS);
-        this.tickLevel3LookWait(ticker.deltaMS);
+        this.activeScript()?.update?.(ticker.deltaMS);
         this.dialogue.refresh();
         this.events.emit('update', { deltaMS: ticker.deltaMS });
       } else {
@@ -211,19 +218,27 @@ export class Game {
     }
   }
 
-  /** In development, ?level=level-sandbox-lock opens that level instead of the menu. */
+  /**
+   * In development, ?level=level-sandbox-lock or ?level=chapter-1/level-3 opens that level
+   * instead of the menu. A level name alone works when only one chapter has it.
+   */
   private requestedLevel(): LevelDef | null {
     if (!import.meta.env.DEV) {
       return null;
     }
     const id = new URLSearchParams(window.location.search).get('level');
-    return id ? this.content.level(id) : null;
+    if (!id) {
+      return null;
+    }
+    const named = this.content.levels.filter((level) => level.localId === id);
+    return this.content.level(id) ?? (named.length === 1 ? named[0] : null);
   }
 
   /**
    * Opens a scene. Without sceneId, opens the level's start scene.
    * The previous scene stays on screen until the new one has loaded.
    * A newer call wins over one that is still loading.
+   * levelId is the full id: "chapter-1/level-2" or "menu".
    */
   async goTo(levelId: string, sceneId?: string): Promise<void> {
     this.actionToken += 1;
@@ -252,9 +267,10 @@ export class Game {
       ...this.spentIds(level.id, definition.id),
       ...this.solvedLockTriggers(level, definition),
     ]));
+    next.setGatedTriggers(this.gatedTriggerIds(definition));
     next.setTriggerHandler((trigger) => {
       if (trigger.once) {
-        this.spentTriggers.add(this.triggerKey(level.id, definition.id, trigger.id));
+        this.state.set(this.triggerKey(level.id, definition.id, trigger.id), true);
         next.consumeTrigger(trigger.id);
       }
       void this.runActions(level, trigger.actions, true);
@@ -280,15 +296,8 @@ export class Game {
     if (keepTimer) {
       this.levelTimer.setVisible(false);
     } else if (previousLevelId !== level.id) {
-      this.levelTimer.enter(level.id);
-      if (level.id === 'level-1') {
-        this.level1Caught = false;
-      }
-      if (level.id === 'level-3') {
-        this.level3Glitched = false;
-        this.level3LookWait = false;
-        this.level3LookElapsed = 0;
-      }
+      this.levelTimer.enter(level.timer);
+      this.startLevelScript(level);
     }
     if (this.focusScreen.isUpdateWall) {
       this.focusScreen.close();
@@ -385,25 +394,33 @@ export class Game {
     if (!location || once) {
       return;
     }
-    this.spentTriggers.delete(this.triggerKey(location.levelId, location.sceneId, trigger.id));
+    this.state.delete(this.triggerKey(location.levelId, location.sceneId, trigger.id));
     if (this.scene instanceof StageScene) {
       this.scene.releaseTrigger(trigger.id);
     }
   }
 
   private triggerKey(levelId: string, sceneId: string, triggerId: string): string {
-    return `${levelId}/${sceneId}/${triggerId}`;
+    return `trigger.${levelId}/${sceneId}/${triggerId}`;
   }
 
   private spentIds(levelId: string, sceneId: string): Set<string> {
-    const prefix = `${levelId}/${sceneId}/`;
-    const ids = new Set<string>();
-    for (const key of this.spentTriggers) {
-      if (key.startsWith(prefix)) {
-        ids.add(key.slice(prefix.length));
-      }
+    const prefix = this.triggerKey(levelId, sceneId, '');
+    return new Set(this.state.keys(prefix).map((key) => key.slice(prefix.length)));
+  }
+
+  /** Triggers whose "requires" fails right now. */
+  private gatedTriggerIds(scene: SceneDef): Set<string> {
+    return new Set(
+      scene.triggers.filter((trigger) => !meetsAll(this.state, trigger.requires)).map((trigger) => trigger.id),
+    );
+  }
+
+  /** A state change can show or hide a trigger of the open scene at once. */
+  private refreshGatedTriggers(): void {
+    if (this.scene instanceof StageScene) {
+      this.scene.setGatedTriggers(this.gatedTriggerIds(this.scene.definition));
     }
-    return ids;
   }
 
   /** Scales ambience and effects together. 1 is full, 0 is silent. */
@@ -437,6 +454,7 @@ export class Game {
   resetLocks(): void {
     this.lockScreen.close();
     this.lockStore.reset();
+    this.state.deletePrefix('lock.');
     if (this.currentLocation) {
       void this.goTo(this.currentLocation.levelId, this.currentLocation.sceneId);
     }
@@ -495,6 +513,7 @@ export class Game {
     this.shop.resize(side);
     this.lockScreen.resize(side);
     this.focusScreen.resize(side);
+    this.chapterCard.resize(side);
     this.popup.resize(side);
     this.loading?.resize(side);
     this.events.emit('resize', { width: side, height: side });
@@ -547,6 +566,10 @@ export class Game {
         canvas.style.cursor = this.gameCursor(this.pauseMenu.hover(point.x, point.y) ? 'pointer' : '');
         return;
       }
+      if (this.chapterCard.isOpen) {
+        canvas.style.cursor = this.cursorNormal;
+        return;
+      }
       if (this.popup.isOpen) {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.popup.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
@@ -581,6 +604,10 @@ export class Game {
       const point = toScreen(event);
       if (this.paused) {
         this.pauseMenu.pointerDown(point.x, point.y);
+        return;
+      }
+      if (this.chapterCard.isOpen) {
+        this.chapterCard.skip();
         return;
       }
       if (this.dialogue.isActive) {
@@ -629,6 +656,7 @@ export class Game {
         || this.popup.isOpen
         || this.shop.isOpen
         || this.focusScreen.isOpen
+        || this.chapterCard.isOpen
         || this.lockScreen.isOpen
       ) {
         return;
@@ -655,6 +683,13 @@ export class Game {
       if (event.code === 'F6' && event.shiftKey) {
         event.preventDefault();
         void this.toggleDevTools();
+        return;
+      }
+      if (this.chapterCard.isOpen) {
+        if (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape') {
+          event.preventDefault();
+          this.chapterCard.skip();
+        }
         return;
       }
       if (this.popup.isOpen) {
@@ -851,8 +886,21 @@ export class Game {
         await this.goTo(level.id, action.sceneId);
         return;
       } else if (action.type === 'level') {
-        await this.goTo(action.levelId);
+        const target = this.content.resolveLevel(action.levelId, level);
+        if (target) {
+          await this.goTo(target.id);
+        } else {
+          console.warn(`Level "${action.levelId}" not found from "${level.id}"`);
+        }
         return;
+      } else if (action.type === 'set') {
+        for (const [key, value] of Object.entries(action.values)) {
+          this.state.set(key, value);
+        }
+      } else if (action.type === 'chapter') {
+        if (!this.progression.startChapter(action.chapterId)) {
+          console.warn(`Chapter "${action.chapterId}" not found`);
+        }
       } else if (action.type === 'dev') {
         await this.toggleDevTools();
       } else if (action.type === 'fullscreen') {
@@ -908,6 +956,7 @@ export class Game {
     if (!open) {
       return;
     }
+    this.state.set(`lock.${lockKey(open.level.id, open.lock.id)}`, true);
     if (this.scene instanceof StageScene && this.scene.level.id === open.level.id) {
       for (const id of this.solvedLockTriggers(open.level, this.scene.definition)) {
         this.scene.consumeTrigger(id);
@@ -939,26 +988,42 @@ export class Game {
   }
 
   /**
-   * Black screen, one minute only, then the narrator, then the first level.
+   * The chapter's title card the first time, then the black screen, one minute only,
+   * then the narrator, then the level the chapter is at.
    * The length cannot move. That is the story.
    */
   private async runFocus(): Promise<void> {
-    if (this.progression.shopUnlocked && !this.progression.mouseOwned) {
-      await this.popup.show(buyInShopFirstMessage());
+    const plan = this.progression.nextFocus();
+    if (plan.kind === 'blocked') {
+      await this.popup.show({ text: plan.message });
       return;
     }
-    if (this.progression.needsNightStudy) {
-      await this.popup.show(noRoomThereMessage());
+    if (plan.kind === 'none') {
+      console.warn('Start Focus has no level to open. Check content/chapters');
       return;
     }
+    const { chapter, level } = plan;
     const token = ++this.focusToken;
-    const choice = await this.focusScreen.open();
+    const firstTime = this.progression.needsTitleCard(chapter);
+    if (firstTime) {
+      await this.chapterCard.play(chapter.title, chapter.name);
+      if (token !== this.focusToken) {
+        this.chapterCard.close();
+        return;
+      }
+    }
+    const picked = this.focusScreen.open();
+    this.chapterCard.close();
+    const choice = await picked;
     if (token !== this.focusToken) {
       return;
     }
     if (choice !== 'ok') {
       this.focusScreen.close();
       return;
+    }
+    if (firstTime) {
+      this.progression.markTitleCardSeen(chapter);
     }
     const url = this.content.contentAssetUrl('/shared/audio/click.wav');
     if (url) {
@@ -969,12 +1034,14 @@ export class Game {
       this.focusScreen.close();
       return;
     }
-    const nextLevelId = this.content.level(this.progression.focusLevelId)?.id ?? 'level-0';
-    await this.goTo(nextLevelId);
+    await this.goTo(level.id);
     if (token !== this.focusToken) {
       return;
     }
     this.focusScreen.close();
+    if (this.progression.day(chapter) === 0 && this.currentLocation?.levelId === level.id) {
+      this.events.emit('chapter:start', { chapterId: chapter.id });
+    }
   }
 
   /** 00:00. The frame fades out, a narrator closes the day, then the menu returns. */
@@ -982,8 +1049,7 @@ export class Game {
     if (this.sessionEnding || !this.isPlaying()) {
       return;
     }
-    if (this.currentLocation?.levelId === 'level-3') {
-      void this.startLevel3Wall();
+    if (this.activeScript()?.timerComplete?.()) {
       return;
     }
     void this.endSession();
@@ -1035,130 +1101,79 @@ export class Game {
   }
 
   private onLevelTimerChange(remaining: number, previous: number): void {
-    this.tryLevel1Caught(remaining, previous);
-    this.tryLevel3Glitch(remaining, previous);
+    this.activeScript()?.timerChange?.(remaining, previous);
   }
 
-  private tryLevel1Caught(remaining: number, previous: number): void {
-    if (this.level1Caught || this.currentLocation?.levelId !== 'level-1') {
-      return;
-    }
-    if (!(previous > 20 && remaining <= 20)) {
-      return;
-    }
-    this.level1Caught = true;
-    this.levelTimer.freezeAt(20);
-    this.camera.setZoomed(false);
-    this.actionToken += 1;
-    const riseUrl = this.content.contentAssetUrl('/shared/audio/riseup.mp3');
-    this.audio.playAmbience(riseUrl, 0.7, 16);
-    if (this.scene instanceof StageScene) {
-      this.scene.consumeTrigger('trigger-1');
-      this.scene.consumeTrigger('trigger-2');
-      void this.scene.replaceBackground('day-study-look.webp');
-    }
-    void this.playDialogueAndWait('level1_caught').then(() => {
-      this.kickOutOfStudy();
-    });
-  }
-
-  private tryLevel3Glitch(remaining: number, previous: number): void {
-    if (this.level3Glitched || this.currentLocation?.levelId !== 'level-3') {
-      return;
-    }
-    if (!(previous > 57 && remaining <= 57)) {
-      return;
-    }
-    this.level3Glitched = true;
-    const glitch = this.content.contentAssetUrl('/shared/audio/glitch.mp3');
-    if (glitch) {
-      this.audio.playSound(glitch, 0.55);
-    }
-    this.audio.playAmbience(null, 0);
-    this.shakeCamera(16, 420);
-    if (this.scene instanceof StageScene) {
-      const scene = this.scene;
-      void scene.replaceBackground('night-study-no-iris.jpg').then(() => {
-        if (this.scene !== scene || this.currentLocation?.levelId !== 'level-3') {
-          return;
-        }
-        void this.sideArrows.show(this.content, this.assets);
-      });
-    }
-  }
-
-  /** HUD arrows live on the UI layer. They only belong on glitched level 3. */
+  /** HUD arrows live on the UI layer. A level script decides when they belong. */
   private syncSideArrows(): void {
-    if (this.currentLocation?.levelId === 'level-3' && this.level3Glitched) {
+    if (this.activeScript()?.wantsSideArrows?.()) {
       void this.sideArrows.show(this.content, this.assets);
       return;
     }
     this.sideArrows.hide();
   }
 
-  /** Left looks left, right looks right. Both stills fade through black. */
-  private async onSideArrow(arrow: 'arrow-left' | 'arrow-right'): Promise<void> {
+  private async onSideArrow(arrow: SideArrow): Promise<void> {
     if (this.lookTransition.busy || this.sessionEnding) {
       return;
     }
-    if (!(this.scene instanceof StageScene) || this.currentLocation?.levelId !== 'level-3') {
-      return;
-    }
-    const scene = this.scene;
-    if (!this.level3LookWait) {
-      this.level3LookWait = true;
-      this.level3LookElapsed = 0;
-    }
-    const inBackRoom = (scene.currentBackground ?? '').includes('back-room');
-    const next = inBackRoom
-      ? { path: 'night-study-no-iris.jpg', fit: 'width' as const }
-      : { path: 'back-room.webp', fit: 'height' as const };
-    const direction = arrow === 'arrow-right' ? 1 : -1;
-    await this.lookTransition.play(direction, scene, () => scene.replaceBackground(next.path, next.fit));
+    await this.activeScript()?.sideArrow?.(arrow);
   }
 
-  private tickLevel3LookWait(deltaMS: number): void {
-    if (!this.level3LookWait || this.sessionEnding || this.currentLocation?.levelId !== 'level-3') {
-      return;
-    }
-    this.level3LookElapsed += deltaMS;
-    if (this.level3LookElapsed >= 10_000) {
-      void this.startLevel3Wall();
-    }
+  private startLevelScript(level: LevelDef): void {
+    const create = LEVEL_SCRIPTS[level.id];
+    this.levelScript = create ? { levelId: level.id, script: create(this.levelContext(level.id)) } : null;
   }
 
-  /** Blackout, Iris, then a fake store wall. Pause is blocked while this is up. */
-  private async startLevel3Wall(): Promise<void> {
-    if (this.sessionEnding || this.currentLocation?.levelId !== 'level-3') {
-      return;
-    }
-    this.sessionEnding = true;
-    this.level3LookWait = false;
-    this.lookTransition.cancel();
-    this.sideArrows.hide();
-    this.levelTimer.setVisible(false);
-    this.camera.setLocked(true);
-    this.actionToken += 1;
-    const token = ++this.focusToken;
-    await this.focusScreen.fadeToBlack(700);
-    if (token !== this.focusToken) {
-      this.sessionEnding = false;
-      return;
-    }
-    await this.playDialogueAndWait('level3_snooped');
-    if (token !== this.focusToken) {
-      this.focusScreen.close();
-      this.sessionEnding = false;
-      return;
-    }
-    this.focusScreen.showUpdateWall();
+  /** The script only hears the game while the player is in its level. */
+  private activeScript(): LevelScript | null {
+    const active = this.levelScript;
+    return active && this.currentLocation?.levelId === active.levelId ? active.script : null;
   }
 
-  private kickOutOfStudy(): void {
-    if (this.currentLocation?.levelId !== 'level-1' || this.sessionEnding) {
-      return;
-    }
-    this.levelTimer.drainToZero(TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS);
+  private levelContext(levelId: string): LevelContext {
+    const game = this;
+    return {
+      content: this.content,
+      state: this.state,
+      timer: this.levelTimer,
+      lookTransition: this.lookTransition,
+      focusScreen: this.focusScreen,
+      get scene() {
+        return game.currentLocation?.levelId === levelId && game.scene instanceof StageScene ? game.scene : null;
+      },
+      isHere: () => this.currentLocation?.levelId === levelId,
+      get sessionEnding() {
+        return game.sessionEnding;
+      },
+      playSound: (path, volume = 1) => {
+        const url = this.content.contentAssetUrl(path);
+        if (url) {
+          this.audio.playSound(url, volume);
+        }
+      },
+      playAmbience: (path, volume = 1, fadeSeconds) => {
+        this.audio.playAmbience(path ? this.content.contentAssetUrl(path) : null, volume, fadeSeconds);
+      },
+      playDialogue: (knot) => this.playDialogueAndWait(knot),
+      shake: (intensity, durationMs) => this.shakeCamera(intensity, durationMs),
+      setZoomed: (zoomed) => this.camera.setZoomed(zoomed),
+      setCameraLocked: (locked) => this.camera.setLocked(locked),
+      cancelActions: () => {
+        this.actionToken += 1;
+      },
+      showSideArrows: () => this.sideArrows.show(this.content, this.assets),
+      hideSideArrows: () => this.sideArrows.hide(),
+      beginEnding: () => {
+        this.sessionEnding = true;
+        this.actionToken += 1;
+        return ++this.focusToken;
+      },
+      isEnding: (token) => token === this.focusToken,
+      abortEnding: () => {
+        this.sessionEnding = false;
+      },
+    };
   }
 
   private async playDialogueAndWait(dialogueId: string, zoom = false): Promise<void> {
@@ -1200,9 +1215,7 @@ export class Game {
     }
     if (effect.type === 'event') {
       this.events.emit('dialogue:event', { name: effect.name });
-      if (effect.name === 'level1_kick') {
-        this.kickOutOfStudy();
-      }
+      this.activeScript()?.inkEvent?.(effect.name);
     }
   }
 
@@ -1215,7 +1228,13 @@ export class Game {
       return;
     }
     if (effect.type === 'level') {
-      await this.goTo(effect.levelId);
+      const from = this.currentLocation ? this.content.level(this.currentLocation.levelId) : null;
+      const target = this.content.resolveLevel(effect.levelId, from);
+      if (target) {
+        await this.goTo(target.id);
+      } else {
+        console.warn(`Ink "# level: ${effect.levelId}" names no level`);
+      }
       return;
     }
     if (effect.type === 'quit') {

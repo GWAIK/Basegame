@@ -1,5 +1,5 @@
 {
-  "$schema": "../../schemas/level.schema.json",
+  "$schema": "../../../../schemas/level.schema.json",
   "name": "Level 1",
   "startScene": "study",
   "ambience": { "file": "/shared/audio/bg_chill_guitar.wav", "volume": 0.5 },
@@ -18,7 +18,7 @@
           "width": 933,
           "height": 2221,
           "actions": [
-            { "dialogue": "level1_study" }
+            { "dialogue": "ch1_level1_study" }
           ]
         },
         {
@@ -29,7 +29,7 @@
           "width": 1249,
           "height": 888,
           "actions": [
-            { "dialogue": "level1_work" }
+            { "dialogue": "ch1_level1_work" }
           ]
         }
       ]

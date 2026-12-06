@@ -11,7 +11,9 @@ import {
   findKnot,
   insertBlock,
   moveBlock,
+  nextChapterNumber,
   nextLevelNumber,
+  normalizeStory,
   removeBlock,
   replaceBlock,
 } from "../model/story.ts";
@@ -26,7 +28,7 @@ function loadStory(): Story {
     if (!raw) return showcaseStory();
     const parsed = JSON.parse(raw) as Story;
     if (!parsed.levels?.length) return showcaseStory();
-    return parsed;
+    return normalizeStory(parsed);
   } catch {
     return showcaseStory();
   }
@@ -52,18 +54,42 @@ export function StoryProvider({ children }: { children: ReactNode }) {
       story,
       knotId: activeKnotId,
       selectKnot: setKnotId,
-      addLevel: () =>
+      addChapter: () =>
+        setStory((current) => {
+          const chapter = nextChapterNumber(current);
+          return {
+            ...current,
+            levels: [
+              ...current.levels,
+              { id: createId(), chapter, number: 0, knots: [{ id: createId(), suffix: "start", blocks: [] }] },
+            ],
+          };
+        }),
+      addLevel: (chapter) =>
         setStory((current) => ({
           ...current,
           levels: [
             ...current.levels,
-            { id: createId(), number: nextLevelNumber(current), knots: [{ id: createId(), suffix: "start", blocks: [] }] },
+            {
+              id: createId(),
+              chapter,
+              number: nextLevelNumber(current, chapter),
+              knots: [{ id: createId(), suffix: "start", blocks: [] }],
+            },
           ],
         })),
       setLevelNumber: (levelId, number) =>
         setStory((current) => {
-          if (!Number.isInteger(number) || number < 1) return current;
-          if (current.levels.some((level) => level.id !== levelId && level.number === number)) return current;
+          if (!Number.isInteger(number) || number < 0) return current;
+          const target = current.levels.find((level) => level.id === levelId);
+          if (!target) return current;
+          if (
+            current.levels.some(
+              (level) => level.id !== levelId && level.chapter === target.chapter && level.number === number,
+            )
+          ) {
+            return current;
+          }
           return {
             ...current,
             levels: current.levels.map((level) => (level.id === levelId ? { ...level, number } : level)),

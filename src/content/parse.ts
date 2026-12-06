@@ -3,8 +3,15 @@ import type { LockSounds } from '../lock/types';
 import type {
   ActionDef,
   AudioCue,
+  ChapterDef,
+  ChapterGate,
+  ChapterLevelDef,
   CharacterDef,
+  CompareOp,
+  Requirement,
+  StateValue,
   TextDef,
+  TimerKind,
   TriggerDef,
   LevelDef,
   LevelLockDef,
@@ -27,7 +34,12 @@ export class ContentProblems {
 
 type Json = Record<string, unknown>;
 
-const LEVEL_KEYS = ['$schema', 'name', 'startScene', 'scenes', 'ambience', 'locks'];
+const LEVEL_KEYS = ['$schema', 'name', 'startScene', 'timer', 'scenes', 'ambience', 'locks'];
+const CHAPTER_KEYS = ['$schema', 'name', 'levels'];
+const CHAPTER_LEVEL_KEYS = ['id', 'gates'];
+const GATE_KEYS = ['requires', 'message'];
+const TIMERS: readonly TimerKind[] = ['countdown', 'racing', 'none'];
+const COMPARE_OPS: readonly CompareOp[] = ['==', '!=', '>', '>=', '<', '<='];
 const SCENE_KEYS = [
   'name',
   'fit',
@@ -42,7 +54,7 @@ const SCENE_KEYS = [
 ];
 const CHARACTER_KEYS = ['image', 'x', 'y', 'scale'];
 const CUE_KEYS = ['file', 'volume'];
-const TRIGGER_KEYS = ['id', 'label', 'once', 'x', 'y', 'width', 'height', 'actions'];
+const TRIGGER_KEYS = ['id', 'label', 'once', 'requires', 'x', 'y', 'width', 'height', 'actions'];
 const TEXT_KEYS = ['text', 'x', 'y', 'size'];
 const SHAKE_KEYS = ['intensity', 'duration'];
 const LOCK_KEYS = ['title', 'values', 'combination', 'start', 'panel', 'sounds', 'onSolved'];
@@ -59,18 +71,40 @@ const ACTION_KINDS = [
   'shop',
   'focus',
   'lock',
+  'set',
+  'chapter',
 ] as const;
 const DEFAULT_TEXT_SIZE = 32;
 const FITS: readonly SceneFit[] = ['width', 'height', 'cover', 'contain'];
 const DEFAULT_SHAKE_INTENSITY = 10;
 const DEFAULT_SHAKE_MS = 300;
 
+/** Where a level.json was found. The id and asset folder come from its path. */
+export interface LevelLocation {
+  id: string;
+  localId: string;
+  chapterId: string | null;
+  dir: string;
+  file: string;
+}
+
+/** "chapter-12" is chapter 12. A folder without a number sorts last. */
+export function chapterNumber(chapterId: string): number {
+  const match = chapterId.match(/(\d+)$/);
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
+
+export function chapterTitle(chapterId: string): string {
+  const number = chapterNumber(chapterId);
+  return number === Number.MAX_SAFE_INTEGER ? chapterId : `Chapter ${number}`;
+}
+
 export function parseLevel(
-  id: string,
-  file: string,
+  location: LevelLocation,
   raw: unknown,
   problems: ContentProblems,
 ): LevelDef | null {
+  const { id, file } = location;
   if (!isObject(raw)) {
     problems.add(file, 'expected an object');
     return null;
@@ -100,9 +134,16 @@ export function parseLevel(
     startScene = scenes[0].id;
   }
 
+  const name = optionalString(raw, 'name', file, problems) ?? location.localId;
   return {
     id,
-    name: optionalString(raw, 'name', file, problems) ?? id,
+    localId: location.localId,
+    chapterId: location.chapterId,
+    dir: location.dir,
+    file,
+    name,
+    label: location.chapterId ? `${chapterTitle(location.chapterId)} · ${name}` : name,
+    timer: parseTimer(raw.timer, location.chapterId ? 'countdown' : 'none', file, problems),
     startScene,
     ambience: parseCue(raw.ambience, `${file} → ambience`, problems),
     scenes,
@@ -274,6 +315,12 @@ function parseAction(raw: unknown, where: string, problems: ContentProblems): Ac
   if (kind === 'lock') {
     return parseLockAction(raw, where, problems);
   }
+  if (kind === 'set') {
+    return parseSetAction(raw, where, problems);
+  }
+  if (kind === 'chapter') {
+    return parseChapterAction(raw, where, problems);
+  }
   return parseShakeAction(raw, where, problems);
 }
 
@@ -356,6 +403,172 @@ function parseLockAction(raw: Json, where: string, problems: ContentProblems): A
     return null;
   }
   return { type: 'lock', lockId };
+}
+
+function parseSetAction(raw: Json, where: string, problems: ContentProblems): ActionDef | null {
+  checkKeys(raw, ['set'], where, problems);
+  const set = raw.set;
+  if (!isObject(set) || Object.keys(set).length === 0) {
+    problems.add(where, '"set" must be an object of keys and values, such as { "door_open": true }');
+    return null;
+  }
+  const values: Record<string, StateValue> = {};
+  for (const [key, value] of Object.entries(set)) {
+    if (!isStateKey(key)) {
+      problems.add(where, `"set" key "${key}" must be letters, digits, and . _ - / only`);
+      continue;
+    }
+    if (!isStateValue(value)) {
+      problems.add(where, `"set.${key}" must be true, false, a number, or text`);
+      continue;
+    }
+    values[key] = value;
+  }
+  return Object.keys(values).length > 0 ? { type: 'set', values } : null;
+}
+
+function parseChapterAction(raw: Json, where: string, problems: ContentProblems): ActionDef | null {
+  checkKeys(raw, ['chapter'], where, problems);
+  const chapterId = optionalString(raw, 'chapter', where, problems);
+  if (chapterId === null) {
+    return null;
+  }
+  return { type: 'chapter', chapterId };
+}
+
+function parseTimer(raw: unknown, fallback: TimerKind, where: string, problems: ContentProblems): TimerKind {
+  if (raw === undefined) {
+    return fallback;
+  }
+  if (typeof raw === 'string' && TIMERS.includes(raw as TimerKind)) {
+    return raw as TimerKind;
+  }
+  problems.add(where, `"timer" must be ${TIMERS.map((value) => `"${value}"`).join(' or ')}`);
+  return fallback;
+}
+
+/**
+ * { "item.wireless-mouse": true, "calls": { ">=": 2 } }
+ * A plain value means equal. An object holds one comparison.
+ */
+export function parseRequires(raw: unknown, where: string, problems: ContentProblems): Requirement[] {
+  if (raw === undefined) {
+    return [];
+  }
+  if (!isObject(raw)) {
+    problems.add(where, 'must be an object of keys and expected values, such as { "item.wireless-mouse": true }');
+    return [];
+  }
+  const requirements: Requirement[] = [];
+  for (const [key, expected] of Object.entries(raw)) {
+    if (!isStateKey(key)) {
+      problems.add(where, `key "${key}" must be letters, digits, and . _ - / only`);
+      continue;
+    }
+    if (isStateValue(expected)) {
+      requirements.push({ key, op: '==', value: expected });
+      continue;
+    }
+    if (isObject(expected)) {
+      const entries = Object.entries(expected);
+      const [op, value] = entries[0] ?? [];
+      if (entries.length === 1 && COMPARE_OPS.includes(op as CompareOp) && isStateValue(value)) {
+        requirements.push({ key, op: op as CompareOp, value });
+        continue;
+      }
+    }
+    problems.add(
+      where,
+      `"${key}" must be a value, or one comparison such as { ">=": 2 } (${COMPARE_OPS.join(' ')})`,
+    );
+  }
+  return requirements;
+}
+
+/**
+ * Reads chapter.json. Level ids are folder names inside the chapter's levels folder.
+ * A level left out of "levels" still loads, but Start Focus never opens it.
+ */
+export function parseChapter(
+  id: string,
+  file: string,
+  raw: unknown,
+  problems: ContentProblems,
+): ChapterDef | null {
+  if (!isObject(raw)) {
+    problems.add(file, 'expected an object');
+    return null;
+  }
+  checkKeys(raw, CHAPTER_KEYS, file, problems);
+
+  const levels: ChapterLevelDef[] = [];
+  if (!Array.isArray(raw.levels) || raw.levels.length === 0) {
+    problems.add(file, '"levels" needs at least one level, such as [{ "id": "level-0" }]');
+  } else {
+    raw.levels.forEach((entry, index) => {
+      const where = `${file} → levels[${index}]`;
+      const level = typeof entry === 'string' ? { id: entry } : entry;
+      if (!isObject(level)) {
+        problems.add(where, 'expected an object with "id"');
+        return;
+      }
+      checkKeys(level, CHAPTER_LEVEL_KEYS, where, problems);
+      const localId = optionalString(level, 'id', where, problems);
+      if (localId === null) {
+        problems.add(where, '"id" is required. It is the level folder name, such as "level-1"');
+        return;
+      }
+      levels.push({
+        levelId: `${id}/${localId}`,
+        gates: parseGates(level.gates, `${where}.gates`, problems),
+      });
+    });
+  }
+
+  return {
+    id,
+    number: chapterNumber(id),
+    title: chapterTitle(id),
+    name: optionalString(raw, 'name', file, problems) ?? '',
+    file,
+    levels,
+  };
+}
+
+function parseGates(raw: unknown, where: string, problems: ContentProblems): ChapterGate[] {
+  if (raw === undefined) {
+    return [];
+  }
+  if (!Array.isArray(raw)) {
+    problems.add(where, 'must be a list');
+    return [];
+  }
+  const gates: ChapterGate[] = [];
+  raw.forEach((item, index) => {
+    const gateWhere = `${where}[${index}]`;
+    if (!isObject(item)) {
+      problems.add(gateWhere, 'expected an object with "requires"');
+      return;
+    }
+    checkKeys(item, GATE_KEYS, gateWhere, problems);
+    const requires = parseRequires(item.requires, `${gateWhere}.requires`, problems);
+    if (requires.length === 0) {
+      problems.add(gateWhere, '"requires" needs at least one test');
+      return;
+    }
+    gates.push({ requires, message: optionalString(item, 'message', gateWhere, problems) });
+  });
+  return gates;
+}
+
+function isStateKey(key: string): boolean {
+  return /^[A-Za-z0-9_][A-Za-z0-9_.\-/]*$/.test(key);
+}
+
+function isStateValue(value: unknown): value is StateValue {
+  return typeof value === 'boolean'
+    || typeof value === 'string'
+    || (typeof value === 'number' && Number.isFinite(value));
 }
 
 function parseQuitAction(raw: Json, where: string, problems: ContentProblems): ActionDef | null {
@@ -537,6 +750,7 @@ function parseTrigger(
     id,
     label: optionalString(raw, 'label', where, problems),
     once: readBool(raw, 'once', true, where, problems),
+    requires: parseRequires(raw.requires, `${where}.requires`, problems),
     x,
     y,
     width,

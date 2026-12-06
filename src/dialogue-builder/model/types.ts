@@ -66,6 +66,9 @@ export interface Knot {
 
 export interface Level {
   id: string;
+  /** Chapter number. The level's knots are written to content/chapters/chapter-N/story/. */
+  chapter: number;
+  /** Level number inside its chapter. */
   number: number;
   knots: Knot[];
 }

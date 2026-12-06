@@ -13,13 +13,44 @@ import type {
   Story,
 } from "./types.ts";
 
+/** Unique across the game: chapter 1, level 2, suffix "door" is ch1_level2_door. */
 export function knotName(level: Level, knot: Knot): string {
   const suffix = knot.suffix.trim() || "untitled";
-  return `level${level.number}_${suffix}`;
+  return `ch${level.chapter}_level${level.number}_${suffix}`;
 }
 
+/** The level folder name inside its chapter, as level.json actions use it. */
 export function levelSlug(level: Level): string {
   return `level-${level.number}`;
+}
+
+export function chapterSlug(chapter: number): string {
+  return `chapter-${chapter}`;
+}
+
+/** Where Save to game writes this level's knots, from content/. */
+export function levelFilePath(level: Level): string {
+  return `chapters/${chapterSlug(level.chapter)}/story/${levelSlug(level)}.ink`;
+}
+
+/** Chapter numbers in use, in order. */
+export function chapterNumbers(story: Story): number[] {
+  return [...new Set(story.levels.map((level) => level.chapter))].sort((a, b) => a - b);
+}
+
+/**
+ * Stories saved before chapters existed put every level in chapter 1.
+ * Their knot suffixes are unchanged, so level1_caught becomes ch1_level1_caught.
+ */
+export function normalizeStory(story: Story): Story {
+  return {
+    ...story,
+    facts: story.facts ?? [],
+    levels: story.levels.map((level) => ({
+      ...level,
+      chapter: Number.isInteger(level.chapter) && level.chapter > 0 ? level.chapter : 1,
+    })),
+  };
 }
 
 export function isIdentifier(name: string): boolean {
@@ -241,7 +272,7 @@ export function emptyStory(): Story {
   const knotId = createId();
   return {
     facts: [],
-    levels: [{ id: levelId, number: 1, knots: [{ id: knotId, suffix: "start", blocks: [] }] }],
+    levels: [{ id: levelId, chapter: 1, number: 1, knots: [{ id: knotId, suffix: "start", blocks: [] }] }],
   };
 }
 
@@ -326,6 +357,7 @@ export function exampleStory(): Story {
     levels: [
       {
         id: "level-1",
+        chapter: 1,
         number: 1,
         knots: [
           {
@@ -487,6 +519,7 @@ export function showcaseStory(): Story {
     levels: [
       {
         id: "level-1",
+        chapter: 1,
         number: 1,
         knots: [
           {
@@ -524,6 +557,7 @@ export function showcaseStory(): Story {
       },
       {
         id: "level-2",
+        chapter: 1,
         number: 2,
         knots: [
           {
@@ -545,8 +579,14 @@ export function showcaseStory(): Story {
   };
 }
 
-export function nextLevelNumber(story: Story): number {
-  return story.levels.reduce((max, level) => Math.max(max, level.number), 0) + 1;
+export function nextLevelNumber(story: Story, chapter: number): number {
+  return story.levels
+    .filter((level) => level.chapter === chapter)
+    .reduce((max, level) => Math.max(max, level.number), 0) + 1;
+}
+
+export function nextChapterNumber(story: Story): number {
+  return story.levels.reduce((max, level) => Math.max(max, level.chapter), 0) + 1;
 }
 
 export function defaultInitial(type: FactType): string {

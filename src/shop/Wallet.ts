@@ -1,26 +1,27 @@
+import type { GameState } from '../state/GameState';
 import { STARTER_OWNED, shopItem } from './catalog';
 
-const START_COINS = 0;
-
 /**
- * Coins and unlocked shop items for this launch.
- * Nothing is kept after a reload. A save will come later.
+ * Coins and bought items, kept in the game state as "coins" and "item.<id>".
+ * A chapter gate or a trigger can test a purchase with { "item.night-study": true }.
  */
 export class Wallet {
-  coins = START_COINS;
-  private readonly owned = new Set<string>(STARTER_OWNED);
   onChange: (() => void) | null = null;
 
-  constructor() {
-    try {
-      localStorage.removeItem('focus-iris-wallet');
-    } catch {
-      // Storage may be unavailable. This launch still starts from zero.
-    }
+  constructor(private readonly state: GameState) {
+    state.onChange((key) => {
+      if (key === 'coins' || key.startsWith('item.')) {
+        this.onChange?.();
+      }
+    });
+  }
+
+  get coins(): number {
+    return this.state.number('coins');
   }
 
   owns(id: string): boolean {
-    return this.owned.has(id);
+    return (STARTER_OWNED as readonly string[]).includes(id) || this.state.flag(`item.${id}`);
   }
 
   canAfford(id: string): boolean {
@@ -34,8 +35,7 @@ export class Wallet {
     if (gained <= 0) {
       return;
     }
-    this.coins += gained;
-    this.onChange?.();
+    this.state.add('coins', gained);
   }
 
   /** Pays the price and keeps the item. False when it is already owned or too expensive. */
@@ -44,9 +44,8 @@ export class Wallet {
     if (!item || this.owns(id) || this.coins < item.price) {
       return false;
     }
-    this.coins -= item.price;
-    this.owned.add(id);
-    this.onChange?.();
+    this.state.add('coins', -item.price);
+    this.state.set(`item.${id}`, true);
     return true;
   }
 }

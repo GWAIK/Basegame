@@ -1,3 +1,5 @@
+import type { StateValue } from '../content/types';
+
 export interface SceneLocation {
   levelId: string;
   sceneId: string;
@@ -25,6 +27,10 @@ export interface GameEvents {
   'lock:solved': LockLocation;
   /** A lock panel closed, solved or not. The wheels are kept for the next visit. */
   'lock:close': LockLocation & { solved: boolean };
+  /** A game state key changed. value is undefined once the key is deleted. */
+  'state:change': { key: string; value: StateValue | undefined };
+  /** Start Focus opened the first level of a chapter's first day, after its title card. */
+  'chapter:start': { chapterId: string };
 }
 
 export interface LockLocation {

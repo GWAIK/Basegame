@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Level",
-  "description": "One level. The folder name is the level id. A path like backgrounds/room.webp is inside this level. A path starting with / is from content/, for shared files: /shared/backgrounds/room.webp.",
+  "description": "One level. In a chapter (content/chapters/chapter-1/levels/level-2) its id is chapter-1/level-2; in content/levels it is the folder name. A path like backgrounds/room.webp is inside this level. A path starting with / is from content/, for shared files: /shared/backgrounds/room.webp.",
   "type": "object",
   "required": ["scenes"],
   "additionalProperties": false,
@@ -14,6 +14,10 @@
     "startScene": {
       "type": "string",
       "description": "Scene id opened when the level starts. Defaults to the first scene."
+    },
+    "timer": {
+      "enum": ["countdown", "racing", "none"],
+      "description": "The level clock. countdown is the one-minute corner clock (default in a chapter). racing is the huge red clock in the middle. none hides it (default in content/levels)."
     },
     "ambience": {
       "$ref": "#/definitions/cue",
@@ -32,6 +36,30 @@
     }
   },
   "definitions": {
+    "requires": {
+      "type": "object",
+      "description": "Tests on the game state, all of which must pass. A value means equal; an object holds one comparison. Keys: item.<shop id>, coins, day.<chapter>, shop.unlocked, lock.<level id>/<lock id>, trigger.<level>/<scene>/<trigger>, or an Ink VAR name. A key never set reads as false, 0, or \"\".",
+      "propertyNames": { "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*$" },
+      "additionalProperties": {
+        "oneOf": [
+          { "type": ["boolean", "number", "string"] },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "properties": {
+              "==": { "type": ["boolean", "number", "string"] },
+              "!=": { "type": ["boolean", "number", "string"] },
+              ">": { "type": "number" },
+              ">=": { "type": "number" },
+              "<": { "type": "number" },
+              "<=": { "type": "number" }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
     "scene": {
       "type": "object",
       "additionalProperties": false,
@@ -118,6 +146,10 @@
           "default": true,
           "description": "The trigger disappears after it runs. False keeps it clickable. Omitted means true."
         },
+        "requires": {
+          "$ref": "#/definitions/requires",
+          "description": "The trigger only shows while every test passes, and appears as soon as they do."
+        },
         "x": {
           "type": "number",
           "description": "Center of the rectangle, in pixels of the background."
@@ -178,7 +210,7 @@
           "properties": {
             "level": {
               "type": "string",
-              "description": "Level folder name to open, such as level-1."
+              "description": "Level to open. level-2 means that level in this chapter. Use a full id to leave it: chapter-2/level-0, or menu."
             }
           }
         },
@@ -226,7 +258,7 @@
             "focus": {
               "type": "boolean",
               "const": true,
-              "description": "Black screen to pick a focus length, then a short monologue, then the first level. The length stays at one minute."
+              "description": "The current chapter's title card the first time, then the black screen to pick a focus length, a short monologue, and the level the chapter is at. The length stays at one minute."
             }
           }
         },
@@ -238,6 +270,31 @@
             "lock": {
               "type": "string",
               "description": "Id of a lock in this level's locks. Opens its panel, then ends the list. A solved lock does nothing."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["set"],
+          "additionalProperties": false,
+          "properties": {
+            "set": {
+              "type": "object",
+              "minProperties": 1,
+              "description": "Writes into the game state. A key that is also an Ink VAR changes it in Ink too. Example: { \"door_open\": true }.",
+              "propertyNames": { "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*$" },
+              "additionalProperties": { "type": ["boolean", "number", "string"] }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["chapter"],
+          "additionalProperties": false,
+          "properties": {
+            "chapter": {
+              "type": "string",
+              "description": "Chapter folder name, such as chapter-2. It becomes the current chapter: the next Start Focus shows its title card and opens its first level."
             }
           }
         },

@@ -1,8 +1,9 @@
+import type { TimerKind } from '../content/types';
 import { TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS } from './TimerConfig';
 
 /**
  * How a level's clock behaves. The display only shows what this returns.
- * Give a level its own object when its rule stops being the shared minute.
+ * A level picks one with "timer" in level.json. Add a kind here for a new rule.
  */
 export interface TimerLogic {
   /** Seconds shown when the level opens. */
@@ -35,20 +36,13 @@ const racingCenter: TimerLogic = {
   place: 'center',
 };
 
-/**
- * Level folder name to clock. Null hides the clock on that level.
- * Levels absent from this map use the one-minute countdown.
- */
-const LEVEL_TIMERS: Record<string, TimerLogic | null> = {
-  menu: null,
-  /** Test bench for the lock puzzle. No clock, so the minute never ends the session there. */
-  'level-sandbox-lock': null,
-  'level-2': racingCenter,
+/** level.json "timer" to clock. none hides it. */
+const TIMERS: Record<TimerKind, TimerLogic | null> = {
+  countdown: oneMinuteCountdown,
+  racing: racingCenter,
+  none: null,
 };
 
-export function timerLogicFor(levelId: string): TimerLogic | null {
-  if (levelId in LEVEL_TIMERS) {
-    return LEVEL_TIMERS[levelId] ?? null;
-  }
-  return oneMinuteCountdown;
+export function timerLogicFor(kind: TimerKind): TimerLogic | null {
+  return TIMERS[kind];
 }

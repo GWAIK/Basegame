@@ -1176,7 +1176,7 @@ function fillLevels(game: Game, select: HTMLSelectElement): void {
   for (const level of game.content.levels) {
     const option = document.createElement('option');
     option.value = level.id;
-    option.textContent = level.name;
+    option.textContent = level.label;
     select.append(option);
   }
 }

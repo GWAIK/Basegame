@@ -38,7 +38,7 @@ export function ExportBar() {
         setStatus(result.error ?? 'Save failed');
         return;
       }
-      setStatus(`Saved ${result.count} file(s) to content/story/`);
+      setStatus(`Saved ${result.count} file(s) to content/`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : 'Save failed');
     } finally {

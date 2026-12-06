@@ -1,6 +1,7 @@
 import { Container, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
 import { TIMER_CONFIG } from './TimerConfig';
+import type { TimerKind } from '../content/types';
 import { timerLogicFor, type TimerLogic } from './timerLogic';
 
 /**
@@ -46,8 +47,8 @@ export class LevelTimer {
   }
 
   /** Starts this level's clock from the beginning, or hides it on levels without one. */
-  enter(levelId: string): void {
-    this.logic = timerLogicFor(levelId);
+  enter(kind: TimerKind): void {
+    this.logic = timerLogicFor(kind);
     if (!this.logic) {
       this.root.visible = false;
       return;

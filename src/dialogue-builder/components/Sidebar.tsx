@@ -1,4 +1,4 @@
-import { duplicateKnotNames, knotName, levelSlug } from "../model/story.ts";
+import { chapterNumbers, chapterSlug, duplicateKnotNames, knotName, levelSlug } from "../model/story.ts";
 import { useStory } from "../state/useStory.ts";
 import { TextInput } from "./fields.tsx";
 
@@ -67,59 +67,75 @@ export function Sidebar({ onHide }: { onHide: () => void }) {
           ))}
         </div>
       </section>
-      <section className="space-y-3">
+      <section className="space-y-4">
         <header className="flex items-center justify-between">
-          <h2 className="text-xs uppercase tracking-wider text-muted">Levels</h2>
-          <button type="button" className="text-xs text-gold" onClick={api.addLevel}>
-            + Level
+          <h2 className="text-xs uppercase tracking-wider text-muted">Chapters</h2>
+          <button type="button" className="text-xs text-gold" onClick={api.addChapter}>
+            + Chapter
           </button>
         </header>
-        {levels.map((level) => (
-          <div key={level.id} className="rounded border border-line p-2">
-            <div className="mb-2 flex items-center gap-2">
-              <span className="font-mono text-xs text-muted">{levelSlug(level)}.ink</span>
-              <input
-                type="number"
-                min={1}
-                value={level.number}
-                onChange={(event) => api.setLevelNumber(level.id, Number(event.target.value))}
-                className="w-14 rounded border border-line bg-paper px-1 py-0.5 font-mono text-xs text-ink"
-              />
-              <button type="button" className="ml-auto text-xs text-muted" onClick={() => api.removeLevel(level.id)}>
-                ×
+        {chapterNumbers(api.story).map((chapter) => (
+          <div key={chapter} className="space-y-2">
+            <header className="flex items-center justify-between">
+              <h3 className="font-mono text-xs text-ink">{chapterSlug(chapter)}</h3>
+              <button type="button" className="text-xs text-gold" onClick={() => api.addLevel(chapter)}>
+                + Level
               </button>
-            </div>
-            <div className="space-y-1">
-              {level.knots.map((knot) => {
-                const name = knotName(level, knot);
-                const selected = knot.id === api.knotId;
-                return (
-                  <div key={knot.id} className="flex items-center gap-1">
+            </header>
+            {levels
+              .filter((level) => level.chapter === chapter)
+              .map((level) => (
+                <div key={level.id} className="rounded border border-line p-2">
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="font-mono text-xs text-muted">{levelSlug(level)}.ink</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={level.number}
+                      onChange={(event) => api.setLevelNumber(level.id, Number(event.target.value))}
+                      className="w-14 rounded border border-line bg-paper px-1 py-0.5 font-mono text-xs text-ink"
+                    />
                     <button
                       type="button"
-                      onClick={() => api.selectKnot(knot.id)}
-                      className={`min-w-0 flex-1 truncate rounded px-2 py-1 text-left font-mono text-sm ${
-                        selected ? "bg-gold text-paper" : "text-ink hover:bg-paper"
-                      } ${dupes.has(name) ? "outline outline-1 outline-danger" : ""}`}
-                    >
-                      {name}
-                    </button>
-                    <button
-                      type="button"
-                      title={`Delete ${name}`}
-                      aria-label={`Delete ${name}`}
-                      onClick={() => api.removeKnot(knot.id)}
-                      className="shrink-0 rounded px-1.5 py-1 text-xs text-muted hover:bg-paper hover:text-danger"
+                      className="ml-auto text-xs text-muted"
+                      onClick={() => api.removeLevel(level.id)}
                     >
                       ×
                     </button>
                   </div>
-                );
-              })}
-            </div>
-            <button type="button" className="mt-2 text-xs text-muted" onClick={() => api.addKnot(level.id)}>
-              + Knot
-            </button>
+                  <div className="space-y-1">
+                    {level.knots.map((knot) => {
+                      const name = knotName(level, knot);
+                      const selected = knot.id === api.knotId;
+                      return (
+                        <div key={knot.id} className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => api.selectKnot(knot.id)}
+                            className={`min-w-0 flex-1 truncate rounded px-2 py-1 text-left font-mono text-sm ${
+                              selected ? "bg-gold text-paper" : "text-ink hover:bg-paper"
+                            } ${dupes.has(name) ? "outline outline-1 outline-danger" : ""}`}
+                          >
+                            {name}
+                          </button>
+                          <button
+                            type="button"
+                            title={`Delete ${name}`}
+                            aria-label={`Delete ${name}`}
+                            onClick={() => api.removeKnot(knot.id)}
+                            className="shrink-0 rounded px-1.5 py-1 text-xs text-muted hover:bg-paper hover:text-danger"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button type="button" className="mt-2 text-xs text-muted" onClick={() => api.addKnot(level.id)}>
+                    + Knot
+                  </button>
+                </div>
+              ))}
           </div>
         ))}
       </section>

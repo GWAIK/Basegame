@@ -6,7 +6,9 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const storyRoot = path.join(root, 'content', 'story');
+const contentRoot = path.join(root, 'content');
+/** The builder may only write the story root and each chapter's level files. */
+const STORY_PATH = /^(story\/story\.ink|chapters\/chapter-\d+\/story\/level-\d+\.ink)$/;
 
 function dialogueBuilderSave(): Plugin {
   return {
@@ -33,13 +35,13 @@ function dialogueBuilderSave(): Plugin {
             }
 
             for (const file of files) {
-              if (!/^(story\.ink|levels\/level-\d+\.ink)$/.test(file.path)) {
+              if (!STORY_PATH.test(file.path)) {
                 res.statusCode = 400;
                 res.end(JSON.stringify({ ok: false, error: `Bad path: ${file.path}` }));
                 return;
               }
-              const target = path.join(storyRoot, file.path);
-              const relative = path.relative(storyRoot, target);
+              const target = path.join(contentRoot, file.path);
+              const relative = path.relative(contentRoot, target);
               if (relative.startsWith('..') || path.isAbsolute(relative)) {
                 res.statusCode = 400;
                 res.end(JSON.stringify({ ok: false, error: `Bad path: ${file.path}` }));

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../schemas/level.schema.json",
+  "$schema": "../../../../schemas/level.schema.json",
   "name": "Level 3",
   "startScene": "study",
   "ambience": { "file": "/shared/audio/bg_chill_guitar.wav", "volume": 0.5 },

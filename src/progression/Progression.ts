@@ -1,54 +1,85 @@
-const FOCUS_LEVELS = ['level-0', 'level-1', 'level-2', 'level-3'] as const;
+import type { ContentLibrary } from '../content/ContentLibrary';
+import type { ChapterDef, LevelDef } from '../content/types';
+import { meetsAll } from '../state/conditions';
+import type { GameState } from '../state/GameState';
+
+/** What Start Focus does next. */
+export type FocusPlan =
+  | { kind: 'level'; chapter: ChapterDef; level: LevelDef }
+  | { kind: 'blocked'; message: string }
+  | { kind: 'none' };
+
+const BLOCKED_FALLBACK = 'Not yet.';
 
 /**
- * Shared progression for this launch only.
- * A reload returns to level 0, with the shop locked.
- * A save will come later.
+ * Which level Start Focus opens, read from the current chapter's chapter.json.
+ * Every finished focus day moves one step down its "levels" list, and the last one repeats.
+ * A level whose gates fail stops Start Focus with the gate's message, so buying the
+ * shop item it asks for is what moves the story on.
+ * All of it lives in GameState, so nothing here needs to change for a new chapter.
  */
 export class Progression {
-  day = 0;
-  shopUnlocked = false;
-  mouseOwned = false;
-  nightStudyOwned = false;
+  constructor(
+    private readonly state: GameState,
+    private readonly content: ContentLibrary,
+  ) {}
 
-  constructor() {
-    try {
-      localStorage.removeItem('focus-iris-progression');
-    } catch {
-      // Storage may be unavailable. This launch still starts from zero.
+  get chapter(): ChapterDef | null {
+    const id = this.state.text('chapter');
+    return (id ? this.content.chapter(id) : null) ?? this.content.firstChapter;
+  }
+
+  get shopUnlocked(): boolean {
+    return this.state.flag('shop.unlocked');
+  }
+
+  /** Finished focus days in that chapter. */
+  day(chapter: ChapterDef | null = this.chapter): number {
+    return chapter ? this.state.number(`day.${chapter.id}`) : 0;
+  }
+
+  nextFocus(): FocusPlan {
+    const chapter = this.chapter;
+    if (!chapter || chapter.levels.length === 0) {
+      return { kind: 'none' };
     }
-  }
-
-  /** Level opened by Start Focus on the menu. */
-  get focusLevelId(): string {
-    if (!this.mouseOwned) {
-      return 'level-0';
+    const index = Math.min(this.day(chapter), chapter.levels.length - 1);
+    const entry = chapter.levels[index];
+    for (const gate of entry.gates) {
+      if (!meetsAll(this.state, gate.requires)) {
+        return { kind: 'blocked', message: gate.message ?? BLOCKED_FALLBACK };
+      }
     }
-    const cap = this.nightStudyOwned ? FOCUS_LEVELS.length - 1 : 2;
-    const index = Math.min(Math.max(this.day, 1), cap);
-    return FOCUS_LEVELS[index] ?? 'level-1';
+    const level = this.content.level(entry.levelId);
+    return level ? { kind: 'level', chapter, level } : { kind: 'none' };
   }
 
-  /** After level 2, Start Focus waits for Night study. */
-  get needsNightStudy(): boolean {
-    return this.day >= 3 && !this.nightStudyOwned;
-  }
-
-  /** Records a finished focus countdown. Returns true the first time the shop unlocks. */
+  /** Records a finished focus day. Returns true the first time the shop unlocks. */
   completeDay(): boolean {
+    const chapter = this.chapter;
+    if (chapter) {
+      this.state.add(`day.${chapter.id}`, 1);
+    }
     const unlockedNow = !this.shopUnlocked;
-    this.day += 1;
-    this.shopUnlocked = true;
+    this.state.set('shop.unlocked', true);
     return unlockedNow;
   }
 
-  /** The wireless mouse is what lets Start Focus open level 1. */
-  unlockMouse(): void {
-    this.mouseOwned = true;
+  /** The chapter's title card plays the first time Start Focus opens it. */
+  needsTitleCard(chapter: ChapterDef): boolean {
+    return !this.state.flag(`seen.${chapter.id}`);
   }
 
-  /** Night study is what lets Start Focus open level 3. */
-  unlockNightStudy(): void {
-    this.nightStudyOwned = true;
+  markTitleCardSeen(chapter: ChapterDef): void {
+    this.state.set(`seen.${chapter.id}`, true);
+  }
+
+  /** The next Start Focus opens this chapter, from its day count. False if it does not exist. */
+  startChapter(chapterId: string): boolean {
+    if (!this.content.chapter(chapterId)) {
+      return false;
+    }
+    this.state.set('chapter', chapterId);
+    return true;
   }
 }

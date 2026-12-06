@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type { CompareOp } from "../model/types.ts";
-import { factById } from "../model/story.ts";
+import { chapterSlug, factById, findKnot, levelSlug } from "../model/story.ts";
 import type { Block, ChoiceBlock, Command, ConditionalBlock, LineBlock, SetFactBlock } from "../model/types.ts";
 import { useStory } from "../state/useStory.ts";
 import { AddBar } from "./AddBar.tsx";
@@ -113,7 +113,11 @@ function LineCard({ knotId, block }: { knotId: string; block: LineBlock }) {
 
 function Commands({ knotId, block }: { knotId: string; block: LineBlock }) {
   const story = useStory();
-  const levels = story.story.levels.slice().sort((a, b) => a.number - b.number);
+  const levels = story.story.levels.slice().sort((a, b) => a.chapter - b.chapter || a.number - b.number);
+  const chapter = findKnot(story.story, knotId)?.level.chapter ?? 1;
+  // Same chapter: "level-2". Another chapter needs the full id the game uses.
+  const levelRef = (level: (typeof levels)[number]) =>
+    level.chapter === chapter ? levelSlug(level) : `${chapterSlug(level.chapter)}/${levelSlug(level)}`;
   const has = (type: Command["type"]) => block.commands.some((command) => command.type === type);
   const buttons: Array<[Command["type"], string]> = [
     ["sound", "Sound"],
@@ -164,8 +168,8 @@ function Commands({ knotId, block }: { knotId: string; block: LineBlock }) {
             >
               <option value="">level</option>
               {levels.map((level) => (
-                <option key={level.id} value={`level-${level.number}`}>
-                  level-{level.number}
+                <option key={level.id} value={levelRef(level)}>
+                  {levelRef(level)}
                 </option>
               ))}
             </select>

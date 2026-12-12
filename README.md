@@ -45,7 +45,7 @@ content/
     level-sandbox-lock/
   story/
     story.ink             global VAR lines, and INCLUDE session.ink
-    session.ink           focus_begin and focus_end, written by hand
+    session.ink           knots the engine calls for every chapter (empty for now), written by hand
   shared/                 art and sound used by more than one level
     backgrounds/
     audio/
@@ -313,6 +313,38 @@ Save to game replaces each level file with what the builder holds. A knot writte
 Mistakes in content do not crash the game. In development, a red box lists each one with its file and field, for example a typo in a field name, a missing image, or a dialogue id that does not exist. A missing image is replaced by a placeholder.
 
 File names are case-sensitive on itch.io. `Hana.webp` and `hana.webp` are different files there, even if your computer treats them as the same. The red box warns about this.
+
+## Chapter Reboot
+
+`content/chapters/chapter-reboot/` is the chapter a new game starts on (`START_CHAPTER` in `src/progression/Progression.ts`). Chapter 1 is still there; switch to it from the editor dock, State tab.
+
+It must look like a real Pomodoro app until Iris notices the player, so `chapter.json` sets `"titleCard": false`.
+
+Iris is a student who sat down for one session on Oct 31, 2019 and never got up. She is sincere from start to end; the app is the only antagonist. Whenever the app notices her (or the player), it restores her and runs the clock down at full speed.
+
+| Session | What happens | Script |
+| --- | --- | --- |
+| 1 | Welcome card. Touching the screen logs "distractions"; Iris glances up once at 00:21. | `session1.ts` |
+| 2 | At 00:45 she talks to the player, scared. The app restores her and races the clock; "HELP ME" on the glass. | `session2.ts` |
+| 3 | At 00:40 she says hello word for word: she forgot. A note on her palm: "They erase you. Ask for memory." | `session3.ts` |
+| 4 | Needs Memory+. She remembers, stands at the glass and slows the clock (gauge). Tap the clock: History → PIN `1031` → Diagnostics (her watch, in her room). | `session4.ts`, `settingsApp.ts` |
+| 5 | Needs Night mode. Side arrows: study ↔ her bedroom. Jewelry box lock `0417` (her birthday, Settings → Iris). Give her the watch. | `session5.ts` |
+| 6 | With the watch she freezes the clock; her grip is the timer. Tap the version 7 times → Developer options → Release Iris. Grip runs out: she is restored and the session repeats. | `session6.ts` |
+
+Coins: 10 per session. Memory+ costs 30 (after session 3), Night mode 10 (after session 4).
+
+The scripts live in `src/levels/chapter-reboot/`, the dialogue in `story/reboot.ink` (knots `rb_*`, written by hand). The menu script (`menu.ts`) leaves a note from Iris between sessions and drops her name from the title after the release.
+
+**Temporary art.** Everything in `chapter-reboot/art/` is a placeholder. The new shots are drawn as SVG in `docs/art-brief/chapter-reboot/`, with a brief for the artist in `ART_BRIEF.md`. Replace the webp files and keep their names, or change the paths in `src/levels/chapter-reboot/common.ts`.
+
+**New engine pieces** a level script can use (`LevelContext`):
+
+- `toast({ from, text })` slides a notification down from the top, from the app or from Iris (`src/hud/Toast.ts`).
+- `openApp(doc, onAction)` opens the settings app: pages of rows, scrolling, PIN pads (`src/app/AppPanel.ts`).
+- `fx.rollback()`, `fx.write()` and `fx.fadeBlack()` draw the restore screen, words on the glass and cuts to black; `fx.setHold(fraction, label)` draws Iris's grip under the clock (`src/hud/ScreenFx.ts`).
+- `timer.setStep(ms)` slows or speeds the clock; `openLock(id)` opens one of the level's locks from a script.
+- `titleCard()`, `endDay()`, `goMenu()` and `preload()`.
+- The hooks `pointerDown`, `keyDown` and `summary` let a level react to every touch and write its own end-of-day report.
 
 ## Editor dock
 

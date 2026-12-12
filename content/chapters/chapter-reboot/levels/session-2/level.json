@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/level.schema.json",
+  "name": "Session 2",
+  "startScene": "study",
+  "ambience": {
+    "file": "/shared/audio/bg_chill_guitar.wav",
+    "volume": 0.5
+  },
+  "scenes": {
+    "study": {
+      "name": "Study",
+      "fit": "width",
+      "look": true,
+      "background": "/shared/backgrounds/day-study.webp"
+    }
+  }
+}

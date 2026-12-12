@@ -167,6 +167,13 @@ export interface ChapterDef {
   title: string;
   /** Big line on the title card. */
   name: string;
+  /**
+   * Knot played on black before the menu, the first time the game opens on this chapter.
+   * null when the chapter has none.
+   */
+  intro: string | null;
+  /** False skips the "Chapter N" card, for a chapter that must not look like a game yet. */
+  titleCard: boolean;
   file: string;
   /**
    * In play order. Each finished focus day moves one step forward,

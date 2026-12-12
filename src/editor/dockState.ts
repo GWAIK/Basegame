@@ -1,3 +1,4 @@
+import { START_CHAPTER } from '../progression/Progression';
 import type { StateValue } from '../content/types';
 import type { Game } from '../core/Game';
 import { SHOP_ITEMS } from '../shop/catalog';
@@ -38,7 +39,8 @@ function renderProgress(game: Game): HTMLElement {
       return;
     }
     const currentId = game.state.text('chapter');
-    const chapter = (currentId ? game.content.chapter(currentId) : null) ?? game.content.firstChapter ?? chapters[0];
+    const chapter = (currentId ? game.content.chapter(currentId) : null)
+      ?? game.content.chapter(START_CHAPTER) ?? game.content.firstChapter ?? chapters[0];
     const day = game.state.number(`day.${chapter.id}`);
 
     body.append(selectField(
@@ -51,6 +53,11 @@ function renderProgress(game: Game): HTMLElement {
       min: 0,
       max: 99,
     }));
+    if (chapter.intro) {
+      body.append(toggleField('Intro seen', game.state.flag(`intro.${chapter.id}`), (value) =>
+        writeFlag(game, `intro.${chapter.id}`, value),
+      ));
+    }
     body.append(toggleField('Title card seen', game.state.flag(`seen.${chapter.id}`), (value) =>
       writeFlag(game, `seen.${chapter.id}`, value),
     ));

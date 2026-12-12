@@ -1,4 +1,5 @@
 import { Application, BlurFilter, Container, Graphics, type Texture } from 'pixi.js';
+import { AppPanel } from '../app/AppPanel';
 import { AssetLoader } from '../assets/AssetLoader';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { Camera } from '../camera/Camera';
@@ -29,7 +30,10 @@ import { LEVEL_SCRIPTS } from '../levels/registry';
 import type { LevelContext, LevelScript, SideArrow } from '../levels/LevelScript';
 import { LoadingScreen } from '../load/LoadingScreen';
 import { LookTransition } from '../hud/LookTransition';
+import { ScreenFx } from '../hud/ScreenFx';
 import { SideArrows } from '../hud/SideArrows';
+import { Subtitle } from '../hud/Subtitle';
+import { Toast, type ToastMessage } from '../hud/Toast';
 import { EventBus } from './EventBus';
 import type { GameEvents, SceneLocation } from './GameEvents';
 import type { Scene } from './Scene';
@@ -68,6 +72,13 @@ export class Game {
   private readonly focusScreen = new FocusScreen();
   private readonly chapterCard = new ChapterCard();
   private readonly popup = new Popup();
+  /** Notifications from the app, or from Iris, sliding down from the top. */
+  private readonly toast = new Toast();
+  private readonly subtitle = new Subtitle();
+  /** Restores, words on the glass, cuts to black. Drawn over the scene for level scripts. */
+  private readonly screenFx = new ScreenFx();
+  /** The settings app a level script can open over the scene. */
+  private readonly appPanel = new AppPanel();
   /** Wheels and solved flags of every lock, for this launch. */
   private readonly lockStore = new LockStore();
   private readonly lockScreen = new LockScreen(this.lockStore);
@@ -145,11 +156,15 @@ export class Game {
       this.world,
       this.lookTransition.root,
       this.levelTimer.root,
+      this.screenFx.root,
       this.shop.root,
+      this.appPanel.root,
       this.lockScreen.root,
       this.focusScreen.root,
       this.chapterCard.root,
+      this.subtitle.root,
       this.popup.root,
+      this.toast.root,
     );
     if (loading) {
       this.screen.addChild(loading.root);
@@ -190,11 +205,18 @@ export class Game {
     this.app.ticker.add((ticker) => {
       if (!this.paused) {
         this.camera.update(ticker.deltaMS);
-        this.levelTimer.update(ticker.deltaMS);
+        // A card over the scene (the welcome card) holds the clock until it is closed.
+        if (!this.popup.isOpen) {
+          this.levelTimer.update(ticker.deltaMS);
+        }
         this.sideArrows.update(ticker.deltaMS);
         this.lookTransition.update(ticker.deltaMS);
         this.focusScreen.update(ticker.deltaMS);
         this.chapterCard.update(ticker.deltaMS);
+        this.toast.update(ticker.deltaMS);
+        this.subtitle.update(ticker.deltaMS);
+        this.screenFx.update(ticker.deltaMS);
+        this.appPanel.tick(ticker.deltaMS);
         this.lockScreen.update(ticker.deltaMS);
         this.scene?.update(ticker.deltaMS);
         this.activeScript()?.update?.(ticker.deltaMS);
@@ -212,10 +234,30 @@ export class Game {
     this.bindInput();
     await this.preloadAssets();
 
-    const level = this.requestedLevel() ?? this.content.level('menu') ?? this.content.firstLevel;
+    const requested = this.requestedLevel();
+    if (!requested) {
+      await this.playChapterIntro();
+    }
+    const level = requested ?? this.content.level('menu') ?? this.content.firstLevel;
     if (level) {
       await this.goTo(level.id);
     }
+    this.focusScreen.close();
+  }
+
+  /**
+   * The chapter's intro on black, once, before the menu shows for the first time.
+   * The black stays up until the caller has opened the menu behind it.
+   */
+  private async playChapterIntro(): Promise<void> {
+    const chapter = this.progression.chapter;
+    if (!chapter?.intro || !this.progression.needsIntro(chapter)) {
+      return;
+    }
+    await this.focusScreen.fadeToBlack(1);
+    await wait(INTRO_BLACK_MS);
+    await this.playDialogueAndWait(chapter.intro);
+    this.progression.markIntroSeen(chapter);
   }
 
   /**
@@ -261,6 +303,7 @@ export class Game {
       this.returnToPause = null;
     }
 
+    let startingScript = false;
     const token = ++this.loadToken;
     const next = new StageScene(level, definition, this.content, this.assets, this.progression.shopUnlocked);
     next.setSpentTriggers(new Set([
@@ -283,7 +326,10 @@ export class Game {
     }
 
     this.dialogue.close();
+    this.subtitle.clear();
     this.lockScreen.close();
+    this.appPanel.close();
+    this.screenFx.clear();
     this.lookTransition.cancel();
     this.camera.setZoomed(false);
     if (this.scene && this.currentLocation) {
@@ -298,6 +344,7 @@ export class Game {
     } else if (previousLevelId !== level.id) {
       this.levelTimer.enter(level.timer);
       this.startLevelScript(level);
+      startingScript = true;
     }
     if (this.focusScreen.isUpdateWall) {
       this.focusScreen.close();
@@ -306,6 +353,7 @@ export class Game {
     this.currentLocation = { levelId: level.id, sceneId: definition.id };
     this.syncSideArrows();
     this.shop.close();
+    this.shop.setChapter(this.progression.chapter?.id ?? null);
     this.shop.setOnMenu(level.id === 'menu' && this.progression.shopUnlocked);
     this.app.canvas.style.cursor = this.cursorNormal;
     this.world.addChild(next.root);
@@ -316,6 +364,9 @@ export class Game {
     const entering = enterActions(definition);
     if (entering.length > 0) {
       void this.runActions(level, entering);
+    }
+    if (startingScript) {
+      this.activeScript()?.start?.();
     }
   }
 
@@ -519,6 +570,10 @@ export class Game {
     this.focusScreen.resize(side);
     this.chapterCard.resize(side);
     this.popup.resize(side);
+    this.toast.resize(side);
+    this.subtitle.resize(side);
+    this.screenFx.resize(side);
+    this.appPanel.resize(side);
     this.loading?.resize(side);
     this.events.emit('resize', { width: side, height: side });
   }
@@ -578,6 +633,10 @@ export class Game {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.popup.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
       }
+      if (this.appPanel.isOpen && !this.dialogue.isActive) {
+        canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.appPanel.hoverAt(point.x, point.y) ? 'pointer' : '');
+        return;
+      }
       if (this.shop.isOpen) {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.shop.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
@@ -630,6 +689,12 @@ export class Game {
         }
         return;
       }
+      if (this.appPanel.isOpen) {
+        if (this.inScreen(point)) {
+          this.appPanel.pointerDown(point.x, point.y);
+        }
+        return;
+      }
       if (this.shop.isOpen) {
         if (this.inScreen(point)) {
           this.shop.pointerDown(point.x, point.y);
@@ -640,6 +705,9 @@ export class Game {
         if (this.inScreen(point)) {
           this.lockScreen.pointerDown(point.x, point.y);
         }
+        return;
+      }
+      if (this.isPlaying() && !this.sessionEnding && this.activeScript()?.pointerDown?.(point.x, point.y)) {
         return;
       }
       const arrow = this.sideArrows.hitAt(point.x, point.y);
@@ -658,6 +726,7 @@ export class Game {
         this.paused
         || this.dialogue.isActive
         || this.popup.isOpen
+        || this.appPanel.isOpen
         || this.shop.isOpen
         || this.focusScreen.isOpen
         || this.chapterCard.isOpen
@@ -674,7 +743,9 @@ export class Game {
     });
 
     window.addEventListener('wheel', (event) => {
-      if (this.shop.isOpen) {
+      if (this.appPanel.isOpen) {
+        this.appPanel.wheel(event.deltaY);
+      } else if (this.shop.isOpen) {
         this.shop.wheel(event.deltaY);
       }
     }, { passive: true });
@@ -703,7 +774,7 @@ export class Game {
         }
         return;
       }
-      if (this.focusScreen.isChoosing) {
+      if (this.focusScreen.isChoosing && !this.dialogue.isActive) {
         if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
           event.preventDefault();
           this.focusScreen.nudge(event.code === 'ArrowUp' ? -1 : 1);
@@ -725,8 +796,20 @@ export class Game {
         this.shop.close();
         return;
       }
+      if (this.appPanel.isOpen && !this.dialogue.isActive && !this.paused) {
+        if (this.appPanel.keyDown(event.code)) {
+          event.preventDefault();
+        }
+        return;
+      }
       if (event.code === 'Space') {
         event.preventDefault();
+      }
+      // A script that cares whether the player touches anything hears every key first.
+      if (!this.paused && !this.sessionEnding && !this.dialogue.isActive && this.isPlaying()
+        && this.activeScript()?.keyDown?.(event.code)) {
+        event.preventDefault();
+        return;
       }
       if (!this.sessionEnding && isPauseKey(event.code) && (this.paused || this.isPlaying())) {
         event.preventDefault();
@@ -990,7 +1073,7 @@ export class Game {
 
   /**
    * The chapter's title card the first time, then the black screen, one minute only,
-   * then the narrator, then the level the chapter is at.
+   * then the level the chapter is at.
    * The length cannot move. That is the story.
    */
   private async runFocus(): Promise<void> {
@@ -1030,11 +1113,6 @@ export class Game {
     if (url) {
       this.audio.playSound(url, 0.7);
     }
-    await this.playDialogueAndWait('focus_begin');
-    if (token !== this.focusToken) {
-      this.focusScreen.close();
-      return;
-    }
     await this.goTo(level.id);
     if (token !== this.focusToken) {
       return;
@@ -1045,7 +1123,7 @@ export class Game {
     }
   }
 
-  /** 00:00. The frame fades out, a narrator closes the day, then the menu returns. */
+  /** 00:00. The frame fades out, then the menu returns. */
   private onTimerComplete(): void {
     if (this.sessionEnding || !this.isPlaying()) {
       return;
@@ -1075,14 +1153,10 @@ export class Game {
       this.sessionEnding = false;
       return;
     }
-    await this.playDialogueAndWait('focus_end');
-    if (token !== this.focusToken) {
-      this.focusScreen.close();
-      this.sessionEnding = false;
-      return;
-    }
     const unlockedShop = this.progression.completeDay();
     this.wallet.earn(DAY_COINS);
+    // A level may sum up its own day, such as a session report. Read before the menu replaces it.
+    const summary = this.activeScript()?.summary?.(unlockedShop) ?? dayCompleteMessage(unlockedShop);
     await this.goTo('menu');
     if (token !== this.focusToken) {
       return;
@@ -1092,7 +1166,16 @@ export class Game {
     if (this.currentLocation?.levelId !== 'menu') {
       return;
     }
-    await this.popup.show(dayCompleteMessage(unlockedShop));
+    await this.popup.show(summary);
+  }
+
+  /** A notification. One from Iris wears her portrait. */
+  private showToast(message: ToastMessage): void {
+    if (message.from === 'iris') {
+      void this.portraitTexture('Iris').then((texture) => this.toast.show(message, texture));
+      return;
+    }
+    this.toast.show(message);
   }
 
   private showNotice(text: string): Promise<void> {
@@ -1157,11 +1240,51 @@ export class Game {
         this.audio.playAmbience(path ? this.content.contentAssetUrl(path) : null, volume, fadeSeconds);
       },
       playDialogue: (knot) => this.playDialogueAndWait(knot),
+      showPopup: (message) => this.popup.show(message),
+      toast: (message) => this.showToast(message),
+      say: (text, holdMs) => this.subtitle.say('Iris', text, holdMs),
+      openApp: (doc, onAction) => this.appPanel.open(doc, onAction ?? null),
+      updateApp: (doc) => this.appPanel.update(doc),
+      closeApp: () => this.appPanel.close(),
+      get appPage() {
+        return game.appPanel.page;
+      },
+      fx: this.screenFx,
+      get frameSide() {
+        return game.screenSide;
+      },
+      preload: async (paths) => {
+        await Promise.all(paths.map(async (path) => {
+          const url = this.content.contentAssetUrl(path);
+          if (url) {
+            await this.assets.loadImage(url, { trim: false });
+          }
+        }));
+      },
+      titleCard: async (title, name) => {
+        await this.chapterCard.play(title, name);
+        this.chapterCard.close();
+      },
+      endDay: () => {
+        void this.endSession();
+      },
+      goMenu: async () => {
+        await this.goTo('menu');
+        this.focusScreen.close();
+        this.screenFx.clear();
+        this.sessionEnding = false;
+      },
       shake: (intensity, durationMs) => this.shakeCamera(intensity, durationMs),
       setZoomed: (zoomed) => this.camera.setZoomed(zoomed),
       setCameraLocked: (locked) => this.camera.setLocked(locked),
       cancelActions: () => {
         this.actionToken += 1;
+      },
+      openLock: (lockId) => {
+        const level = this.content.level(levelId);
+        if (level && this.currentLocation?.levelId === levelId) {
+          this.openLockPanel(level, lockId);
+        }
       },
       showSideArrows: () => this.sideArrows.show(this.content, this.assets),
       hideSideArrows: () => this.sideArrows.hide(),
@@ -1188,6 +1311,7 @@ export class Game {
     if (zoom) {
       this.camera.setZoomed(true);
     }
+    this.subtitle.clear();
     this.events.emit('dialogue:start', { dialogueId });
     const ending = await this.dialogue.play(story, dialogueId, (effect) => {
       this.applyInkEffect(effect);
@@ -1259,6 +1383,8 @@ export class Game {
 }
 
 const CURSOR_SCALE = 2;
+/** Silence on black before the chapter intro's first line. */
+const INTRO_BLACK_MS = 1200;
 
 /** A custom cursor image. The tip sits on the top-left pixel. */
 function cursorUrl(url: string): string {

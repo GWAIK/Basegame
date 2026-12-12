@@ -1,13 +1,3 @@
-=== ch1_level1_work ===
-User: I wonder what she's working on.
--> END
-
-=== ch1_level1_study ===
-User: She looks so focused.
-User: I should follow her example.
-User: One minute. I can give it that.
--> END
-
 === ch1_level1_caught ===
 Iris: Who are you?
 * [Say nothing.]

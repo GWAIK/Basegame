@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/level.schema.json",
+  "name": "Session 6",
+  "startScene": "study",
+  "ambience": {
+    "file": "/shared/audio/room.wav",
+    "volume": 0.45
+  },
+  "scenes": {
+    "study": {
+      "name": "Study",
+      "fit": "width",
+      "look": true,
+      "background": "/chapters/chapter-reboot/art/night-study.webp"
+    }
+  }
+}

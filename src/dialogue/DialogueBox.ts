@@ -4,6 +4,11 @@ import { DIALOGUE_CONFIG } from './DialogueConfig';
 
 const CHOICE_WIDTH = 820;
 const CHOICE_RED = 0xb01e2c;
+/** Darkens the whole scene while the replies are up, so white text reads on any background. */
+const CHOICE_DIM_ALPHA = 0.45;
+/** Plate under the replies that are not highlighted. */
+const CHOICE_PLATE = 0x120d0b;
+const CHOICE_PLATE_ALPHA = 0.72;
 const NAME_GAP = 10;
 const TEXT_GAP = 12;
 
@@ -19,6 +24,7 @@ export class DialogueBox {
   private readonly portraitMask = new Graphics();
   private readonly portraitSprite = new Sprite(Texture.EMPTY);
   private readonly rule = new Graphics();
+  private readonly choiceDim = new Graphics();
   private readonly speaker: Text;
   private readonly body: Text;
   private readonly choiceRows: Container[] = [];
@@ -58,7 +64,8 @@ export class DialogueBox {
     this.portrait.visible = false;
     this.portrait.eventMode = 'none';
 
-    this.root.addChild(this.portrait, this.speaker, this.rule, this.body);
+    this.choiceDim.visible = false;
+    this.root.addChild(this.choiceDim, this.portrait, this.speaker, this.rule, this.body);
     this.root.visible = false;
     this.root.eventMode = 'none';
     ui.addChild(this.root);
@@ -170,6 +177,7 @@ export class DialogueBox {
       this.layoutChoices();
       return;
     }
+    this.choiceDim.visible = false;
 
     this.speaker.style.fontSize = DIALOGUE_CONFIG.nameSize;
     this.body.style.fontSize = DIALOGUE_CONFIG.textSize;
@@ -246,7 +254,11 @@ export class DialogueBox {
       cursor += layoutChoice(row, width, cursor, index === this.selectedChoice) + gap;
     });
     const height = Math.max(0, cursor - gap);
-    this.root.position.set((this.viewWidth - width) / 2, (this.viewHeight - height) / 2);
+    const left = (this.viewWidth - width) / 2;
+    const top = (this.viewHeight - height) / 2;
+    this.root.position.set(left, top);
+    this.choiceDim.clear().rect(-left, -top, this.viewWidth, this.viewHeight).fill({ color: 0x000000, alpha: CHOICE_DIM_ALPHA });
+    this.choiceDim.visible = true;
   }
 }
 
@@ -280,7 +292,11 @@ function layoutChoice(row: Container, width: number, y: number, selected: boolea
   text.style.wordWrapWidth = width - textX - 16;
   const height = Math.max(46, text.height + 16);
   plate.clear();
-  plate.rect(0, 0, width, height).fill({ color: CHOICE_RED, alpha: selected ? 1 : 0 });
+  if (selected) {
+    plate.rect(0, 0, width, height).fill({ color: CHOICE_RED });
+  } else {
+    plate.rect(0, 0, width, height).fill({ color: CHOICE_PLATE, alpha: CHOICE_PLATE_ALPHA });
+  }
   if (selected) {
     const mid = height / 2;
     plate.poly([14, mid - 7, 14, mid + 7, 26, mid]).fill(0xffffff);

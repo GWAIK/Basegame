@@ -11,6 +11,14 @@
       "type": "string",
       "description": "Big line on the title card, under \"Chapter N\". Shown the first time Start Focus opens the chapter."
     },
+    "intro": {
+      "type": "string",
+      "description": "Knot played on a black screen before the menu, the first time the game opens on this chapter. It ends by showing the menu."
+    },
+    "titleCard": {
+      "type": "boolean",
+      "description": "False skips the \"Chapter N\" card on the first Start Focus. Defaults to true."
+    },
     "levels": {
       "type": "array",
       "minItems": 1,

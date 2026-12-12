@@ -197,6 +197,18 @@ export class StageScene extends Scene {
   }
 
   /** Swaps the picture in place. The scene keeps its size when the new image matches. */
+  /** Rewrites one of the scene's texts, in level.json order. The menu title is text 0. */
+  setText(index: number, text: string, color?: string): void {
+    const view = this.textViews[index];
+    if (!view) {
+      return;
+    }
+    view.text = text;
+    if (color) {
+      view.style.fill = color;
+    }
+  }
+
   async replaceBackground(path: string, fit?: SceneFit): Promise<void> {
     const image = await this.loadImage(path, false);
     if (this.destroyed || !image) {

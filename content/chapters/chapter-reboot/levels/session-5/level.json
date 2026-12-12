@@ -1,0 +1,32 @@
+{
+  "$schema": "../../../../schemas/level.schema.json",
+  "name": "Session 5",
+  "startScene": "study",
+  "ambience": {
+    "file": "/shared/audio/room.wav",
+    "volume": 0.45
+  },
+  "locks": {
+    "box": {
+      "title": "Jewelry box",
+      "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      "combination": [0, 4, 1, 7],
+      "panel": "/shared/ui/lock-panel.webp",
+      "sounds": {
+        "change": { "file": "/shared/audio/lock-tick.wav", "volume": 0.7 },
+        "solve": { "file": "/shared/audio/lock-unlock.wav", "volume": 0.9 }
+      },
+      "onSolved": [
+        { "set": { "rb.watch": true } }
+      ]
+    }
+  },
+  "scenes": {
+    "study": {
+      "name": "Study",
+      "fit": "width",
+      "look": true,
+      "background": "/chapters/chapter-reboot/art/night-study.webp"
+    }
+  }
+}

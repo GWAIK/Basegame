@@ -98,6 +98,42 @@ export class LevelTimer {
     this.time.text = formatClock(this.remaining);
   }
 
+  /** The shown time, in whole seconds. */
+  get seconds(): number {
+    return Math.max(0, Math.floor(this.remaining));
+  }
+
+  /** Lets a clock pinned by freezeAt() count again from where it stands. */
+  resume(): void {
+    if (!this.logic) {
+      return;
+    }
+    this.stopped = false;
+    this.carry = 0;
+  }
+
+  /** Puts the clock on any value without touching whether it runs. */
+  setSeconds(seconds: number): void {
+    this.remaining = Math.max(0, seconds);
+    this.completed = this.remaining <= 0 && this.completed;
+    this.time.text = formatClock(this.remaining);
+  }
+
+  /**
+   * Milliseconds per second of the clock while it runs. Iris holding the clock slows it.
+   * Null goes back to the level's own pace.
+   */
+  setStep(stepMS: number | null): void {
+    this.stepMS = Math.max(16, stepMS ?? this.logic?.stepMS ?? 1000);
+    this.carry = Math.min(this.carry, this.stepMS);
+  }
+
+  /** Tints the digits. Null goes back to the level's own color. */
+  setColor(color: string | null): void {
+    this.colorOverride = color;
+    this.layout();
+  }
+
   /**
    * Unfreezes the clock, turns the digits to the given color, and runs it down to 00:00.
    * Ignores the debug hold so the beat still finishes if the timer was paused in the dock.

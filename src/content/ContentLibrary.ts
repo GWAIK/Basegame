@@ -316,6 +316,9 @@ export class ContentLibrary {
 
   private checkChapters(problems: ContentProblems): void {
     for (const chapter of this.chapters) {
+      if (chapter.intro && !this.hasKnot(chapter.intro)) {
+        problems.add(`${chapter.file} → intro`, `dialogue "${chapter.intro}" is not a knot in content/story`);
+      }
       chapter.levels.forEach((entry, index) => {
         if (!this.level(entry.levelId)) {
           problems.add(
@@ -434,6 +437,8 @@ function loadChapters(levels: readonly LevelDef[], problems: ContentProblems): C
       number: chapterNumber(id),
       title: chapterTitle(id),
       name: '',
+      intro: null,
+      titleCard: true,
       file,
       levels: levels
         .filter((level) => level.chapterId === id)

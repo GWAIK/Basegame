@@ -10,9 +10,18 @@ export interface ShopItem {
   /** Coins. 0 means it comes with the room. */
   price: number;
   blurb: string;
+  /**
+   * Popup after buying it. The shop closes first, so the player reads it on the menu.
+   * Leave it out to stay in the shop.
+   */
+  boughtMessage?: string;
 }
 
-/** Special items and maps. Decor is empty for now; the shop shows Coming soon. */
+/**
+ * Special items and maps. Decor is empty for now; the shop shows Coming soon.
+ * Buying one sets "item.<id>" in the game state. chapter.json gates read it, so a new
+ * item that unlocks a level needs no code: add it here and name it in that level's gate.
+ */
 export const SHOP_ITEMS: readonly ShopItem[] = [
   {
     id: WIRELESS_MOUSE_ID,
@@ -20,6 +29,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     name: 'Wireless mouse',
     price: 10,
     blurb: 'Special item. Lets you interact with the world.',
+    boughtMessage: 'You can now interact with the world using your mouse.',
   },
   { id: 'day-study', kind: 'map', name: 'Day study', price: 0, blurb: 'The room you already know.' },
   { id: NIGHT_STUDY_ID, kind: 'map', name: 'Night study', price: 20, blurb: 'The same desk, after dark.' },

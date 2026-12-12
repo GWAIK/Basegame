@@ -44,6 +44,7 @@ export class Triggers {
   private hiddenTriggerIds: ReadonlySet<string> = new Set();
   private lockedTriggerIds: ReadonlySet<string> = new Set();
   private spentTriggerIds: ReadonlySet<string> = new Set();
+  private gatedTriggerIds: ReadonlySet<string> = new Set();
   private shown = false;
   private drawnScale = 0;
 
@@ -198,6 +199,16 @@ export class Triggers {
     this.invalidate();
   }
 
+  /** Hides triggers whose "requires" fails. Kept apart from the editor's hidden set. */
+  setGatedTriggers(ids: ReadonlySet<string>): void {
+    const key = [...ids].sort().join('|');
+    if (key === [...this.gatedTriggerIds].sort().join('|')) {
+      return;
+    }
+    this.gatedTriggerIds = ids;
+    this.invalidate();
+  }
+
   /** Hides triggers that already ran this session. */
   setSpentTriggers(ids: ReadonlySet<string>): void {
     this.spentTriggerIds = ids;
@@ -235,7 +246,8 @@ export class Triggers {
   private isHidden(trigger: TriggerDef): boolean {
     return this.lockedTriggerIds.has(trigger.id)
       || this.hiddenTriggerIds.has(trigger.id)
-      || this.spentTriggerIds.has(trigger.id);
+      || this.spentTriggerIds.has(trigger.id)
+      || this.gatedTriggerIds.has(trigger.id);
   }
 
   private get editing(): boolean {

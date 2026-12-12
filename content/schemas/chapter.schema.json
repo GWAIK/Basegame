@@ -1,0 +1,49 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Chapter",
+  "description": "One chapter. The folder name (chapter-1) is its id and its number. Its levels live in levels/<level>/level.json, its knots in story/*.ink.",
+  "type": "object",
+  "required": ["levels"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "name": {
+      "type": "string",
+      "description": "Big line on the title card, under \"Chapter N\". Shown the first time Start Focus opens the chapter."
+    },
+    "levels": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Play order. Each finished focus day moves one step down this list, and the last level repeats.",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Level folder name inside levels/, such as level-1."
+          },
+          "gates": {
+            "type": "array",
+            "description": "Checked in order before Start Focus opens this level. The first one that fails shows its message instead.",
+            "items": {
+              "type": "object",
+              "required": ["requires"],
+              "additionalProperties": false,
+              "properties": {
+                "requires": {
+                  "$ref": "level.schema.json#/definitions/requires"
+                },
+                "message": {
+                  "type": "string",
+                  "description": "Popup when the gate fails."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

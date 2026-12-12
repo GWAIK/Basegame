@@ -15,7 +15,7 @@ npm run dev              # game at /
 npm run builder          # dialogue editor at /builder.html
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`). Saving any file in `content/` reloads the page. The dialogue builder lives in `src/dialogue-builder/` and saves into `content/story/`.
+Open the URL Vite prints (usually `http://localhost:5173`). Saving any file in `content/` reloads the page. The dialogue builder lives in `src/dialogue-builder/` and saves into `content/story/` and each chapter's `story/` folder.
 
 ## Build
 
@@ -30,20 +30,33 @@ npm run preview   # serves dist/ locally
 
 ```text
 content/
+  chapters/
+    chapter-1/
+      chapter.json        level order, and what each level needs before it opens
+      levels/
+        level-0/
+          level.json      scenes, ambience, and interactions
+          day-study.webp  art only this level uses
+        level-1/
+      story/
+        level-1.ink       this chapter's knots, one file per level
+  levels/                 levels outside any chapter
+    menu/
+    level-sandbox-lock/
+  story/
+    story.ink             global VAR lines, and INCLUDE session.ink
+    session.ink           focus_begin and focus_end, written by hand
   shared/                 art and sound used by more than one level
     backgrounds/
-    characters/
     audio/
-  levels/
-    level-1/
-      level.json          scenes, ambience, and interactions
-  story/
-    story.ink             every dialogue, as an Ink knot
-  ui/                     interface art
+    portraits/
+    ui/
   schemas/                editor autocomplete for the JSON files
 ```
 
-Everything here is found automatically. A new level is a folder with a `level.json`. No code change, and nothing to register. Pictures and sounds go in `shared/` when another level uses them too.
+Everything here is found automatically. A new chapter is a folder with a `chapter.json`, a new level is a folder with a `level.json`, and a new `.ink` file in a chapter's `story/` folder is included by itself. No code change, and nothing to register. Pictures and sounds go in `shared/` when another level uses them too.
+
+A level inside a chapter has a full id made of both folder names: `chapter-1/level-2`. A level in `content/levels` keeps its folder name: `menu`.
 
 Images can be PNG, JPG, or WEBP. An animated WebP loops by itself at the timing stored in the file, including in Safari. Sound files can be MP3, OGG, WAV, or M4A.
 
@@ -53,7 +66,7 @@ Put the image in `content/shared/backgrounds/`, then add an entry to `scenes` in
 
 ```json
 {
-  "$schema": "../../schemas/level.schema.json",
+  "$schema": "../../../../schemas/level.schema.json",
   "name": "Level 1",
   "startScene": "hana",
   "scenes": {
@@ -79,7 +92,7 @@ Put the image in `content/shared/backgrounds/`, then add an entry to `scenes` in
           "height": 486,
           "actions": [
             { "sound": "/shared/audio/click.wav" },
-            { "dialogue": "level1_stairwell" },
+            { "dialogue": "ch1_level1_stairwell" },
             { "shake": { "intensity": 8, "duration": 280 } },
             { "go": "hana" }
           ]
@@ -94,6 +107,7 @@ Put the image in `content/shared/backgrounds/`, then add an entry to `scenes` in
 | --- | --- |
 | `startScene` | Scene opened when the level starts. Defaults to the first one |
 | `name` | Label in the debug panel |
+| `timer` | `countdown` is the one-minute clock, the default in a chapter. `racing` is the huge red clock. `none` hides it, the default in `content/levels` |
 | `ambience` | Looping background sound. On a scene, it replaces the level's ambience |
 | `fit` | `cover` fills the screen and crops the edges. `contain` shows the whole image, with bars around it |
 | `background` | Image path. Leave it out for a dark placeholder |
@@ -110,11 +124,66 @@ The `$schema` line gives autocomplete and inline errors in Cursor and VS Code.
 
 ### New level
 
-Add `content/levels/level-2/level.json`. Point its scenes at the files in `shared/`. The debug panel lists it on the next reload.
+Add `content/chapters/chapter-1/levels/level-4/level.json`, then add `{ "id": "level-4" }` to `levels` in that chapter's `chapter.json`. Point its scenes at the files in `shared/`. The debug panel lists it on the next reload. The red box warns about a level folder missing from `chapter.json`, and about an entry with no folder.
+
+### Chapters
+
+```json
+{
+  "$schema": "../../schemas/chapter.schema.json",
+  "name": "One Minute",
+  "levels": [
+    { "id": "level-0" },
+    {
+      "id": "level-1",
+      "gates": [
+        { "requires": { "item.wireless-mouse": true }, "message": "Try buying something in the shop first." }
+      ]
+    }
+  ]
+}
+```
+
+Start Focus opens the current chapter's level for the day: each finished focus day moves one step down `levels`, and the last level repeats. Before opening it, the `gates` run in order. The first one whose `requires` fails shows its `message` instead, so buying the item it asks for is what moves the story on.
+
+The first time Start Focus opens a chapter, a title card shows "Chapter 1" and `name` on black. A click or Enter skips it.
+
+A new chapter is `content/chapters/chapter-2/` with its own `chapter.json`, `levels/`, and `story/`. `{ "chapter": "chapter-2" }` in any action list makes it the current chapter. Each chapter counts its own days, in `day.chapter-2`.
+
+### Game state and requires
+
+Everything the player has done is kept in one place, the game state, as keys and values:
+
+| Key | Value |
+| --- | --- |
+| `item.<shop id>` | `true` once that shop item is bought |
+| `coins` | The wallet |
+| `day.<chapter>` | Finished focus days in that chapter |
+| `chapter` | The current chapter, such as `chapter-1` |
+| `shop.unlocked` | `true` after the first finished day |
+| `lock.<level id>/<lock id>` | `true` once that lock is solved, such as `lock.chapter-1/level-3/door` |
+| `trigger.<level id>/<scene>/<trigger>` | `true` once that one-time trigger ran |
+| any Ink `VAR` name | That Ink fact, kept in step both ways |
+
+A trigger with `requires` only shows while every test passes, and appears as soon as they do. Chapter `gates` use the same tests:
+
+```json
+{
+  "id": "drawer",
+  "requires": { "lock.chapter-1/level-3/door": true, "reply": "surprised", "calls": { ">=": 2 } },
+  "actions": [{ "set": { "found_key": true } }, { "dialogue": "ch1_level3_key" }]
+}
+```
+
+A plain value means equal. An object holds one comparison: `==`, `!=`, `>`, `>=`, `<`, `<=`. A key that was never set reads as `false`, `0`, or `""`.
+
+`{ "set": { "found_key": true } }` writes keys. A key that is an Ink `VAR` changes in Ink too. Ink can also read an engine key when a `VAR` with the same name in underscores exists: `VAR item_wireless_mouse = false` follows the purchase.
+
+The state lasts until the page reloads, like before. `game.state.snapshot()` and `restore()` are what a save will use. Debug panel → State → Log state prints it.
 
 ### Menu
 
-The game opens `content/levels/menu` when that folder exists. It is a normal level. The title is a `texts` line, and Play, Settings, and Quit are triggers with a `label`. Settings is another scene in the same level, with Fullscreen, a Back button, and a smaller Dev mode button. Fullscreen uses `{ "fullscreen": true }` and the button reads On or Off. Escape leaves fullscreen as well. Play uses `{ "level": "level-1" }`. Quit uses `{ "quit": true }`. Dev mode uses `{ "dev": true }` and shows the debug panel, including in a published build. Change the words, positions, and sounds in that `level.json`.
+The game opens `content/levels/menu` when that folder exists. It is a normal level. The title is a `texts` line, and Play, Settings, and Quit are triggers with a `label`. Settings is another scene in the same level, with Fullscreen, a Back button, and a smaller Dev mode button. Fullscreen uses `{ "fullscreen": true }` and the button reads On or Off. Escape leaves fullscreen as well. Start Focus uses `{ "focus": true }`, Shop uses `{ "shop": true }`. Quit uses `{ "quit": true }`. Dev mode uses `{ "dev": true }` and shows the debug panel, including in a published build. Change the words, positions, and sounds in that `level.json`.
 
 ### Sound and clicks
 
@@ -125,13 +194,18 @@ The game opens `content/levels/menu` when that folder exists. It is a normal lev
 | Action | Effect |
 | --- | --- |
 | `{ "sound": "/shared/audio/click.wav" }` | Plays once, at `volume` if set. Does not wait |
-| `{ "dialogue": "level1_stairwell" }` | Plays that Ink knot and waits until it closes |
+| `{ "dialogue": "ch1_level1_stairwell" }` | Plays that Ink knot and waits until it closes |
 | `{ "go": "hana" }` | Opens that scene in the same level, then stops the list |
-| `{ "level": "level-1" }` | Opens that level, then stops the list |
+| `{ "level": "level-1" }` | Opens that level of the same chapter, then stops the list. A full id leaves the chapter: `chapter-2/level-0`, `menu` |
+| `{ "set": { "door_open": true } }` | Writes into the game state. See Game state and requires |
+| `{ "chapter": "chapter-2" }` | Makes that chapter the current one for the next Start Focus |
+| `{ "focus": true }` | Title card the first time, the one-minute picker, then the chapter's level for the day |
+| `{ "shop": true }` | Opens the shop |
 | `{ "quit": true }` | Tries to close the window. If the tab stays open, a line asks the player to close it |
 | `{ "dev": true }` | Shows or hides the debug panel and the scene tools |
 | `{ "fullscreen": true }` | Fills the screen, or returns to the window. The button label follows |
 | `{ "shake": true }` | Shakes the camera. An object can set `intensity` and `duration` |
+| `{ "lock": "door" }` | Opens that combination lock of the level, then stops the list. A solved lock does nothing |
 
 A trigger's `x` and `y` are its center, in pixels of the background, same as a character. `width` and `height` are the clickable size. A `label` draws that word as a button. Without a label the box is invisible. The pointer changes over it.
 
@@ -141,6 +215,46 @@ With dev mode on, Triggers → Show boxes draws every box. Click one to select i
 
 The browser stays silent until the first click or key press. The ambience and any sound requested before that start on that gesture. The debug panel has a Master slider for the whole mix.
 
+### Combination locks
+
+A lock is a panel of wheels the player turns with clicks until they match a code. Declare it under `locks` in `level.json`, then open it from a trigger:
+
+```json
+"locks": {
+  "door": {
+    "title": "Door lock",
+    "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+    "combination": [2, 4, 0, 7],
+    "panel": "/shared/ui/lock-panel.webp",
+    "sounds": {
+      "change": { "file": "/shared/audio/lock-tick.wav", "volume": 0.7 },
+      "solve": { "file": "/shared/audio/lock-unlock.wav", "volume": 0.9 }
+    },
+    "onSolved": [{ "go": "open" }]
+  }
+}
+```
+
+```json
+{ "id": "door-lock", "once": false, "x": 990, "y": 830, "width": 170, "height": 260, "actions": [{ "lock": "door" }] }
+```
+
+| Field | Effect |
+| --- | --- |
+| `values` | What every wheel cycles through, in order. Text or numbers |
+| `combination` | One value per wheel. Its length is the number of wheels, up to 6 |
+| `start` | Values shown the first time. Defaults to the first value on every wheel |
+| `title` | Line at the top of the panel |
+| `panel` | Backdrop image. Without it, a plain plate is drawn |
+| `sounds` | `change`, `solve`, `open`, `close`. One left out uses the default in `src/lock/LockConfig.ts`. `null` keeps it silent |
+| `onSolved` | Actions run once the solved panel has closed |
+
+Each arrow turns its wheel one step, and a click on a wheel turns it forward. The close button leaves at any time, and the wheels stay where they were for the next visit. Once the code matches, the panel shows Unlocked, closes, and that lock never opens again: triggers that open it disappear. The opening trigger needs `"once": false`, or it would vanish the first time the player leaves.
+
+Code can listen too: `game.events.on('lock:solved', ({ levelId, lockId }) => …)`. `lock:open` and `lock:close` exist as well. Solved locks and wheel positions last until the page reloads, like the rest of the progression.
+
+`content/levels/level-sandbox-lock` is a test bench for this. In development, `http://localhost:5173/?level=level-sandbox-lock` opens it directly. `?level=chapter-1/level-3` opens a chapter level the same way. The scene tools have Reset locks under Locks.
+
 ### Place a character
 
 `x` and `y` are the center of the character, in pixels of the background image: open the background in an image editor and read the coordinates of the spot. The character stays on that spot at any window size. `scale` is relative to the background, `1` keeps the image's own size.
@@ -149,27 +263,28 @@ Transparent margins around an animated character are trimmed when it loads, so a
 
 ### Write dialogue
 
-Dialogues are Ink. Prefer the **Dialogue Builder** in this repo (`src/dialogue-builder/`): a visual editor with no manual Ink typing. It writes `.ink` into `content/story/`. The on-screen panel stays the game's dialogue box (bottom line, red choice list).
+Dialogues are Ink. Prefer the **Dialogue Builder** in this repo (`src/dialogue-builder/`): a visual editor with no manual Ink typing. It writes `.ink` into `content/story/` and each chapter's `story/` folder. The on-screen panel stays the game's dialogue box (bottom line, red choice list).
 
 ```text
 content/story/
-  story.ink                 global VAR lines and INCLUDE only
-  levels/
-    level-1.ink             knots for level 1
-    level-2.ink             knots for level 2
+  story.ink                 global VAR lines, and INCLUDE session.ink
+  session.ink               knots the engine calls for every chapter, written by hand
+content/chapters/chapter-1/story/
+  level-1.ink               knots for chapter 1, level 1
+  level-3.ink               knots for chapter 1, level 3
 ```
 
-A knot name is what a level calls. Builder knots are prefixed by level, so `=== level1_stairwell ===` is `{ "dialogue": "level1_stairwell" }`.
+Every `.ink` file in a chapter's `story/` folder is included by itself: no `INCLUDE` line to write. One story is compiled for the whole game, so knot names must be unique across chapters. Builder knots are prefixed by chapter and level, so `=== ch1_level1_stairwell ===` is `{ "dialogue": "ch1_level1_stairwell" }`.
 
 ```ink
-=== level1_intro ===
+=== ch1_level1_intro ===
 Lucy: I should probably finish this before midnight.
 Unknown: Are you still there? # sound: shared/audio/whisper.wav
 Lucy: ...Yeah.
 -> END
 ```
 
-`Name: line` sets the speaker. A line without that prefix is narration. A tag gives the game an order: `# sound: shared/audio/whisper.wav`, `# shake`, `# event: surprised`, `# go: hana`, `# level: level-2`, `# quit`. Paths in `# sound` start under `content/` (same as level JSON without the leading slash). A choice is a line starting with `*`. The words in brackets are the reply on screen; what follows is said once it is picked. `# event: name` is the name the game receives. Click, Space, or Enter advances. Arrows move the highlight, Enter picks it, and so does a click. Escape closes. `# go`, `# level`, and `# quit` close the dialogue and then change scene, change level, or ask to quit.
+`Name: line` sets the speaker. A line without that prefix is narration. A tag gives the game an order: `# sound: shared/audio/whisper.wav`, `# shake`, `# event: surprised`, `# go: hana`, `# level: level-2` (same chapter, or a full id), `# quit`. Paths in `# sound` start under `content/` (same as level JSON without the leading slash). A choice is a line starting with `*`. The words in brackets are the reply on screen; what follows is said once it is picked. `# event: name` is the name the game receives. Click, Space, or Enter advances. Arrows move the highlight, Enter picks it, and so does a click. Escape closes. `# go`, `# level`, and `# quit` close the dialogue and then change scene, change level, or ask to quit.
 
 A fact set with `~ reply = "surprised"` stays true for the rest of the game, so a later knot can test it.
 
@@ -182,10 +297,14 @@ npm run builder          # opens /builder.html
 # Debug panel → Dialogues → Open builder
 ```
 
-1. Edit the story in the builder (facts, levels, knots, lines, choices, commands, conditions).
-2. Click **Save to game**. That writes `content/story/story.ink` and `content/story/levels/level-N.ink` and the game reloads.
-3. Point the scene or trigger at the knot: `{ "dialogue": "level1_stairwell" }`.
-4. Sound tags must name files that exist under `content/` (for example `shared/audio/whisper.wav`). Scene and level tags must name ids that exist in `content/levels/`.
+1. Edit the story in the builder (facts, chapters, levels, knots, lines, choices, commands, conditions).
+2. Click **Save to game**. That writes `content/story/story.ink` and `content/chapters/chapter-N/story/level-M.ink` and the game reloads. It never writes `session.ink`.
+3. Point the scene or trigger at the knot: `{ "dialogue": "ch1_level1_stairwell" }`.
+4. Sound tags must name files that exist under `content/` (for example `shared/audio/whisper.wav`). Scene tags must name a scene of the current level, level tags a level of the same chapter or a full id.
+
+A story saved in the builder before chapters existed opens in chapter 1. Its knots keep their suffix and gain the chapter prefix: `level1_caught` becomes `ch1_level1_caught`.
+
+Save to game replaces each level file with what the builder holds. A knot written by hand in that file and missing from the builder is lost, so write it in the builder, or in a file of its own in the chapter's `story/` folder.
 
 **Download .ink** is a backup only. Day-to-day writing uses **Save to game**.
 
@@ -197,7 +316,7 @@ File names are case-sensitive on itch.io. `Hana.webp` and `hana.webp` are differ
 
 ## Debug panel
 
-In development, a panel on the right lists every level, scene, and dialogue found in `content/`, plus camera tuning and test events. Press H to hide or show it. It is not included in a build.
+In development, a panel on the right lists every level (with its chapter), scene, and dialogue found in `content/`, plus camera tuning, test events, and the game state. Press H to hide or show it. It is not included in a build.
 
 ### Scene
 
@@ -212,11 +331,18 @@ src/
   core/Scene.ts                base class for scenes
   core/EventBus.ts             typed events
   core/GameEvents.ts           the list of game events
-  content/ContentLibrary.ts    finds and checks everything in content/
-  content/parse.ts             reads level JSON
-  content/types.ts             level, scene, and action types
+  content/ContentLibrary.ts    finds and checks everything in content/, chapters included
+  content/parse.ts             reads level.json and chapter.json
+  content/types.ts             chapter, level, scene, action, and requires types
+  state/GameState.ts           every key the player changed, in one place
+  state/conditions.ts          checks "requires"
+  state/inkBridge.ts           keeps Ink VARs and the game state in step
+  progression/Progression.ts   which level Start Focus opens, from chapter.json
+  levels/                      code for the levels that need more than level.json
+  chapter/ChapterCard.ts       the "Chapter 1" title card
   audio/AudioPlayer.ts         looping ambience and overlapping effects
   triggers/Triggers.ts         click boxes, debug gizmos
+  lock/                        combination lock panel, its rules, and the state kept between visits
   scenes/StageScene.ts         draws a scene from level.json
   scenes/fitScene.ts           cover and contain scaling
   assets/AssetLoader.ts        images and animated WebP
@@ -241,8 +367,9 @@ stage
 ### Moving around
 
 ```ts
-game.goTo('level-1');          // the level's start scene
-game.goTo('level-1', 'test');  // a given scene
+game.goTo('chapter-1/level-1');          // the level's start scene
+game.goTo('chapter-1/level-1', 'test');  // a given scene
+game.goTo('menu');
 game.playDialogue('intro');
 game.shakeCamera(20, 500);     // pixels, milliseconds
 ```
@@ -266,6 +393,26 @@ game.events.on('update', ({ deltaMS }) => {
 ```
 
 Available events are listed in `src/core/GameEvents.ts`. To add one, declare it there, then call `game.events.emit()` where it happens.
+
+### Level scripts
+
+Most levels are only `level.json`. When a level needs code, such as a story beat at 00:20 or its own ending, it gets a script in `src/levels/<chapter>/` and one line in `src/levels/registry.ts`:
+
+```ts
+export const level5: LevelScriptFactory = (ctx) => {
+  let warned = false;
+  return {
+    timerChange(remaining, previous) {
+      if (!warned && previous > 30 && remaining <= 30) {
+        warned = true;
+        void ctx.playDialogue('ch1_level5_warning');
+      }
+    },
+  };
+};
+```
+
+A script is made fresh each time the player enters its level and only hears the game while the player is there. Its hooks are `timerChange`, `timerComplete`, `update`, `inkEvent`, `sideArrow`, and `wantsSideArrows`. It acts through `ctx` (`LevelContext` in `src/levels/LevelScript.ts`), never through `Game`. `src/levels/chapter-1/level1.ts` and `level3.ts` are the two current scripts.
 
 When a feature needs new data in `level.json`, for example clickable areas:
 

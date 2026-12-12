@@ -83,6 +83,7 @@ export function placeTrigger(scene: SceneDef, size?: SceneDimensions | null): Sc
     id,
     label: null,
     once: true,
+    requires: [],
     x: center.x,
     y: center.y,
     width: Math.min(280, Math.max(64, Math.round((size?.width ?? 1920) * 0.2))),

@@ -1,4 +1,4 @@
-import { factById, isIdentifier, knotName, levelSlug } from "./story.ts";
+import { factById, isIdentifier, knotName, levelFilePath } from "./story.ts";
 import type {
   Block,
   ChoiceBlock,
@@ -168,17 +168,22 @@ function exportVars(facts: Fact[]): string[] {
     .map((fact) => `VAR ${fact.name} = ${inkLiteral(fact.type, fact.initial)}`);
 }
 
+/**
+ * Paths start at content/. story/story.ink holds the facts. Each level's knots go to
+ * chapters/chapter-N/story/level-M.ink, which the game includes by itself.
+ */
 export function exportStory(story: Story): InkFile[] {
-  const levels = story.levels.slice().sort((a, b) => a.number - b.number);
+  const levels = story.levels.slice().sort((a, b) => a.chapter - b.chapter || a.number - b.number);
   const storyLines = [
     ...exportVars(story.facts),
-    ...levels.map((level) => `INCLUDE levels/${levelSlug(level)}.ink`),
+    // Hand-written knots the game calls directly (focus_begin, focus_end). Never written by the builder.
+    "INCLUDE session.ink",
   ];
-  const files: InkFile[] = [{ path: "story.ink", contents: `${storyLines.join("\n")}\n` }];
+  const files: InkFile[] = [{ path: "story/story.ink", contents: `${storyLines.join("\n")}\n` }];
   for (const level of levels) {
     const body = exportLevel(level, story);
     files.push({
-      path: `levels/${levelSlug(level)}.ink`,
+      path: levelFilePath(level),
       contents: body ? `${body}\n` : "",
     });
   }

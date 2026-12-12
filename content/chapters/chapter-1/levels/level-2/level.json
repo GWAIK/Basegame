@@ -1,7 +1,8 @@
 {
-  "$schema": "../../schemas/level.schema.json",
+  "$schema": "../../../../schemas/level.schema.json",
   "name": "Level 2",
   "startScene": "study",
+  "timer": "racing",
   "ambience": { "file": "/shared/audio/riseup.mp3", "volume": 0.7 },
   "scenes": {
     "study": {

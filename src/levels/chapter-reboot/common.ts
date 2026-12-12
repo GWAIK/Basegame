@@ -1,0 +1,182 @@
+import type { PopupMessage } from '../../popup/Popup';
+import { TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS } from '../../timer/TimerConfig';
+import type { LevelContext } from '../LevelScript';
+
+/**
+ * Shared pieces of the "Reboot" chapter.
+ * The art in content/chapters/chapter-reboot/art is temporary: swap the files, keep the names.
+ */
+export const ART = {
+  study: '/shared/backgrounds/day-study.webp',
+  look: '/chapters/chapter-reboot/art/iris-look.webp',
+  /** Close-up of the note on her palm. Square, fit cover. */
+  hand: '/chapters/chapter-reboot/art/iris-hand.webp',
+  /** She stood up and is pressed against the glass. Square, fit cover. */
+  glass: '/chapters/chapter-reboot/art/iris-glass.webp',
+  glassNight: '/chapters/chapter-reboot/art/iris-glass-night.webp',
+  /** At the glass, holding Grandma's watch up. Square, fit cover. */
+  watchNight: '/chapters/chapter-reboot/art/iris-watch-night.webp',
+  /** Her bedroom, with the jewelry box on the dresser. Square, fit cover. */
+  bedroom: '/chapters/chapter-reboot/art/bedroom-night.webp',
+  nightStudy: '/chapters/chapter-reboot/art/night-study.webp',
+  nightEmpty: '/chapters/chapter-reboot/art/night-empty.webp',
+} as const;
+
+export const SOUND = {
+  glitch: '/shared/audio/glitch.mp3',
+  whisper: '/shared/audio/whisper.wav',
+  riseup: '/shared/audio/riseup.mp3',
+  guitar: '/shared/audio/bg_chill_guitar.wav',
+  room: '/shared/audio/room.wav',
+  click: '/shared/audio/click.wav',
+} as const;
+
+/** State keys this chapter writes. */
+export const KEY = {
+  /** Clicks and keys during session 1, quoted back in the history log. */
+  touches: 'rb.touches',
+  /** Diagnostics were opened in session 4. */
+  diagnostics: 'rb.diagnostics',
+  /** The jewelry box lock was opened in session 5 (set by the lock's onSolved). */
+  watch: 'rb.watch',
+  /** Failed releases in session 6. */
+  tries: 'rb.tries',
+  /** "released" once Iris is out. */
+  ending: 'rb.ending',
+  /** Prefix of the menu notes Iris leaves, one per day. */
+  menuNote: 'rb.menu-note',
+} as const;
+
+/** Label of the gauge under the clock. */
+export const HOLD_LABEL = 'Iris is holding the clock';
+/** The clock glows this color while it can be tapped. */
+export const CLOCK_HINT = '#f0b429';
+
+/** The clock in the top-right corner, with room to miss a little. */
+export function onClock(ctx: LevelContext, x: number, y: number): boolean {
+  return x > ctx.frameSide * 0.62 && y < ctx.frameSide * 0.2;
+}
+
+/**
+ * The app notices her and takes the clock back: the gauge goes,
+ * and the clock runs down at full speed to end the session.
+ */
+export function clockRunsOut(ctx: LevelContext): void {
+  ctx.fx.setHold(null);
+  ctx.timer.setStep(null);
+  ctx.timer.drainToZero(TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS);
+}
+
+/**
+ * Iris holding the clock with nothing but herself: it ticks slowly,
+ * the gauge follows the seconds, and at floor she pins it and begs until the player is done.
+ * Drive it from timerChange().
+ */
+export class WeakHold {
+  private from = 60;
+  private active = false;
+  private pinned = false;
+
+  constructor(
+    private readonly ctx: LevelContext,
+    private readonly floor: number,
+    private readonly stepMS: number,
+    private readonly onPinned: () => void,
+  ) {}
+
+  start(): void {
+    this.from = Math.max(this.floor + 1, this.ctx.timer.seconds);
+    this.active = true;
+    this.pinned = false;
+    this.ctx.timer.setStep(this.stepMS);
+    this.ctx.timer.resume();
+    this.ctx.fx.setHold(1, HOLD_LABEL);
+  }
+
+  stop(): void {
+    this.active = false;
+  }
+
+  get isPinned(): boolean {
+    return this.pinned;
+  }
+
+  timerChange(remaining: number): void {
+    if (!this.active) {
+      return;
+    }
+    this.ctx.fx.setHold(Math.max(0.04, (remaining - this.floor) / (this.from - this.floor)));
+    if (!this.pinned && remaining <= this.floor) {
+      this.pinned = true;
+      this.ctx.timer.freezeAt(this.floor);
+      this.ctx.fx.setHold(0.04);
+      this.ctx.shake(4, 200);
+      this.onPinned();
+    }
+  }
+}
+
+/** Keys that are not the player reaching for anything. */
+const IGNORED_KEYS = new Set([
+  'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight',
+  'CapsLock', 'F6',
+]);
+
+export function isTouchKey(code: string): boolean {
+  return !IGNORED_KEYS.has(code);
+}
+
+/**
+ * Waits that follow the game clock, so a pause also pauses the story.
+ * Drive it from the script's update().
+ */
+export class Beats {
+  private readonly waiting = new Set<{ left: number; done: () => void }>();
+
+  update(deltaMS: number): void {
+    for (const entry of [...this.waiting]) {
+      entry.left -= deltaMS;
+      if (entry.left <= 0) {
+        this.waiting.delete(entry);
+        entry.done();
+      }
+    }
+  }
+
+  sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiting.add({ left: ms, done: resolve });
+    });
+  }
+
+  after(ms: number, run: () => void): void {
+    this.waiting.add({ left: ms, done: run });
+  }
+
+  clear(): void {
+    this.waiting.clear();
+  }
+}
+
+/** Swaps the background for a moment, then puts the other one back. */
+export async function flicker(ctx: LevelContext, beats: Beats, path: string, back: string, ms: number): Promise<void> {
+  const scene = ctx.scene;
+  if (!scene) {
+    return;
+  }
+  await scene.replaceBackground(path);
+  await beats.sleep(ms);
+  if (ctx.isHere()) {
+    await ctx.scene?.replaceBackground(back);
+  }
+}
+
+/** The report card the app shows on the menu after a session: coins, and at most one line. */
+export function sessionReport(options: { note?: string; unlockedShop?: boolean }): PopupMessage {
+  return {
+    title: 'Session complete',
+    text: options.unlockedShop ? '+10 coins. The shop is now open.' : '+10 coins',
+    footer: options.note,
+    confirm: 'Continue',
+  };
+}

@@ -1,10 +1,2 @@
-// Start and end of every focus session. Called from src/core/Game.ts.
-// Written by hand: the dialogue builder never writes this file, it only INCLUDEs it.
-
-=== focus_begin ===
-How about we take a moment to focus?
--> END
-
-=== focus_end ===
-That's enough for today.
--> END
+// Knots the engine calls for every chapter. Written by hand: the dialogue builder never writes this file,
+// it only INCLUDEs it from story.ink. Empty for now: the focus sessions start and end without a line.

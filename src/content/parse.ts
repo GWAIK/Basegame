@@ -35,7 +35,7 @@ export class ContentProblems {
 type Json = Record<string, unknown>;
 
 const LEVEL_KEYS = ['$schema', 'name', 'startScene', 'timer', 'scenes', 'ambience', 'locks'];
-const CHAPTER_KEYS = ['$schema', 'name', 'levels'];
+const CHAPTER_KEYS = ['$schema', 'name', 'intro', 'titleCard', 'levels'];
 const CHAPTER_LEVEL_KEYS = ['id', 'gates'];
 const GATE_KEYS = ['requires', 'message'];
 const TIMERS: readonly TimerKind[] = ['countdown', 'racing', 'none'];
@@ -530,6 +530,8 @@ export function parseChapter(
     number: chapterNumber(id),
     title: chapterTitle(id),
     name: optionalString(raw, 'name', file, problems) ?? '',
+    intro: optionalString(raw, 'intro', file, problems),
+    titleCard: raw.titleCard !== false,
     file,
     levels,
   };

@@ -37,6 +37,8 @@ export class ShopScreen {
   private readonly hits: Hit[] = [];
   private faceKey = '';
 
+  private chapterId: string | null = null;
+
   constructor(wallet: Wallet) {
     this.wallet = wallet;
     wallet.onChange = () => {
@@ -57,6 +59,11 @@ export class ShopScreen {
   }
 
   /** The coin chip is only for the menu. Leaving the menu also closes the shop. */
+  /** Items tied to another chapter stay off the shelves. */
+  setChapter(chapterId: string | null): void {
+    this.chapterId = chapterId;
+  }
+
   setOnMenu(onMenu: boolean): void {
     this.onMenu = onMenu;
     if (!onMenu) {
@@ -213,6 +220,7 @@ export class ShopScreen {
     content.position.set(pad + 16, this.listTop - this.scroll);
     let cursor = 0;
     cursor = this.addSection(content, 'Special', 'special', cursor, pad);
+    cursor = this.addSection(content, 'Utility', 'utility', cursor + 4, pad);
     cursor = this.addSection(content, 'Decor', 'decor', cursor + 4, pad);
     cursor = this.addSection(content, 'Maps', 'map', cursor + 4, pad);
     const mask = new Graphics();
@@ -232,7 +240,7 @@ export class ShopScreen {
     content.addChild(heading);
     let cursor = y + 24;
     const rowWidth = this.side - pad * 2 - 32;
-    const items = SHOP_ITEMS.filter((entry) => entry.kind === kind);
+    const items = SHOP_ITEMS.filter((entry) => entry.kind === kind && (!entry.chapter || entry.chapter === this.chapterId));
     if (items.length === 0) {
       this.addComingSoon(content, cursor, rowWidth);
       return cursor + 58;

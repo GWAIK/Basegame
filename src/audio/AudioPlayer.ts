@@ -75,6 +75,10 @@ export class AudioPlayer {
   }
 
   /** Scales ambience and effects together. Settings can call this later. */
+  get volume(): number {
+    return this.masterVolume;
+  }
+
   setMasterVolume(volume: number): void {
     this.masterVolume = clamp01(volume);
     if (this.master) {

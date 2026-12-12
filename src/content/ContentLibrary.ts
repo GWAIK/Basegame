@@ -9,12 +9,12 @@ import type { ActionDef, ChapterDef, LevelDef, LevelLockDef, Requirement, SceneD
  * content/chapters/<chapter>/chapter.json        level order and gates
  * content/chapters/<chapter>/levels/<level>/     level.json and its own art
  * content/chapters/<chapter>/story/*.ink         that chapter's knots, included by themselves
- * content/levels/<level>/                        levels outside any chapter: menu, test benches
+ * content/levels-utility/<level>/                levels outside any chapter: menu, test benches
  * Vite rewrites asset URLs, so they work at the site root, in a sub-folder
  * (GitHub Pages), and inside the itch.io player.
  */
 const levelFiles = import.meta.glob<unknown>(
-  ['/content/levels/*/level.json', '/content/chapters/*/levels/*/level.json'],
+  ['/content/levels-utility/*/level.json', '/content/chapters/*/levels/*/level.json'],
   { eager: true, import: 'default' },
 );
 const chapterFiles = import.meta.glob<unknown>('/content/chapters/*/chapter.json', {
@@ -316,6 +316,9 @@ export class ContentLibrary {
 
   private checkChapters(problems: ContentProblems): void {
     for (const chapter of this.chapters) {
+      if (chapter.intro && !this.hasKnot(chapter.intro)) {
+        problems.add(`${chapter.file} → intro`, `dialogue "${chapter.intro}" is not a knot in content/story`);
+      }
       chapter.levels.forEach((entry, index) => {
         if (!this.level(entry.levelId)) {
           problems.add(
@@ -333,7 +336,7 @@ export class ContentLibrary {
   }
 
   private levelDir(levelId: string): string {
-    return this.level(levelId)?.dir ?? `${CONTENT_ROOT}/levels/${levelId}`;
+    return this.level(levelId)?.dir ?? `${CONTENT_ROOT}/levels-utility/${levelId}`;
   }
 
   private checkAsset(levelId: string, path: string, where: string, problems: ContentProblems): void {
@@ -434,6 +437,8 @@ function loadChapters(levels: readonly LevelDef[], problems: ContentProblems): C
       number: chapterNumber(id),
       title: chapterTitle(id),
       name: '',
+      intro: null,
+      titleCard: true,
       file,
       levels: levels
         .filter((level) => level.chapterId === id)

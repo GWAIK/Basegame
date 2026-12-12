@@ -1,0 +1,34 @@
+{
+  "$schema": "../../schemas/chapter.schema.json",
+  "name": "Reboot",
+  "titleCard": false,
+  "levels": [
+    { "id": "session-1" },
+    { "id": "session-2" },
+    { "id": "session-3" },
+    {
+      "id": "session-4",
+      "gates": [
+        {
+          "requires": { "item.memory-plus": true },
+          "message": "Iris can't keep up with you yet. Memory+ helps your companion remember your sessions. Find it in the shop."
+        }
+      ]
+    },
+    {
+      "id": "session-5",
+      "gates": [
+        {
+          "requires": { "item.night-mode": true },
+          "message": "Iris is resting. Night mode lets you focus after dark. Find it in the shop."
+        }
+      ]
+    },
+    {
+      "id": "session-6",
+      "gates": [
+        { "requires": { "rb.ending": { "!=": "released" } }, "message": "Your companion is unavailable." }
+      ]
+    }
+  ]
+}

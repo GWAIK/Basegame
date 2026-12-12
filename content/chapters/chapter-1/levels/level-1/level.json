@@ -8,31 +8,7 @@
       "name": "Study",
       "fit": "width",
       "look": true,
-      "background": "/shared/backgrounds/day-study.webp",
-      "triggers": [
-        {
-          "id": "trigger-1",
-          "once": true,
-          "x": 1131,
-          "y": 2602,
-          "width": 933,
-          "height": 2221,
-          "actions": [
-            { "dialogue": "ch1_level1_study" }
-          ]
-        },
-        {
-          "id": "trigger-2",
-          "once": true,
-          "x": 2608,
-          "y": 2684,
-          "width": 1249,
-          "height": 888,
-          "actions": [
-            { "dialogue": "ch1_level1_work" }
-          ]
-        }
-      ]
+      "background": "/shared/backgrounds/day-study.webp"
     }
   }
 }

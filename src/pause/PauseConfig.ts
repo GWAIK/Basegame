@@ -1,5 +1,5 @@
 /**
- * Live values for the pause screen. The debug panel writes these.
+ * Live values for the pause screen. The editor dock (Play > Pause screen) writes these.
  * x and y are centers on the same 1920×1080 board as the main menu.
  */
 export const PAUSE_CONFIG = {
@@ -12,11 +12,10 @@ export const PAUSE_CONFIG = {
   menuY: 760,
 };
 
-/** KeyboardEvent.code values. The debug panel overwrites these while listening. */
+/** KeyboardEvent.code values that open and close the pause screen. */
 export const PAUSE_KEYS = {
   primary: 'KeyP',
   secondary: 'Escape',
-  listening: null as 'primary' | 'secondary' | null,
 };
 
 export const PAUSE_BOARD_WIDTH = 1920;

@@ -25,7 +25,7 @@ interface Drag {
  * Click boxes for one scene.
  * Parent root to the scene, then set onActivate to what a click does.
  * A trigger with a label draws a button. Without a label the box stays invisible.
- * With the debug panel's Show boxes on, a click selects a box instead:
+ * With the editor dock's Show boxes on, a click selects a box instead:
  * drag the box to move it, drag a handle to resize it.
  */
 export class Triggers {
@@ -574,11 +574,20 @@ function drawButtonIcon(id: string, cx: number, cy: number, r: number, hovered: 
   }
 
   if (id.includes('shop')) {
-    icon.roundRect(cx - r * 0.62, cy - r * 0.2, r * 1.24, r * 1.05, r * 0.22).stroke({ color, width: strokeWidth });
+    // The usual shopping bag (as in Lucide and Material): flared top, fold line, handle dipping into the bag.
+    // Drawn on a 24-unit grid centred on (12, 12), the same footprint as the gear and power icons.
+    const unit = r * 0.098;
+    const x = (gx: number) => cx + (gx - 12) * unit;
+    const y = (gy: number) => cy + (gy - 12) * unit;
+    const line = { color, width: strokeWidth, cap: 'round', join: 'round' } as const;
     icon
-      .moveTo(cx - r * 0.34, cy - r * 0.2)
-      .arc(cx, cy - r * 0.2, r * 0.34, Math.PI, 0)
-      .stroke({ color, width: strokeWidth, cap: 'round' });
+      .poly([x(6), y(2), x(18), y(2), x(21), y(6), x(21), y(22), x(3), y(22), x(3), y(6)], true)
+      .stroke(line);
+    icon.moveTo(x(3), y(6)).lineTo(x(21), y(6)).stroke(line);
+    icon
+      .moveTo(x(16), y(10))
+      .arc(x(12), y(10), 4 * unit, 0, Math.PI)
+      .stroke(line);
     return icon;
   }
 

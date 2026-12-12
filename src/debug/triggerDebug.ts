@@ -11,7 +11,7 @@ type SelectionListener = () => void;
 
 const listeners = new Set<SelectionListener>();
 
-/** Dev-only. The debug panel flips visible. Triggers stay invisible while it is false. */
+/** Dev-only. The editor dock flips visible. Triggers stay invisible while it is false. */
 export const triggerDebug = {
   visible: false,
   selected: null as TriggerRect | null,

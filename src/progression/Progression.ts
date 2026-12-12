@@ -10,6 +10,11 @@ export type FocusPlan =
   | { kind: 'none' };
 
 const BLOCKED_FALLBACK = 'Not yet.';
+/**
+ * The chapter a new game starts on. A missing folder falls back to the first chapter.
+ * The editor dock (State tab) switches chapters.
+ */
+export const START_CHAPTER = 'chapter-reboot';
 
 /**
  * Which level Start Focus opens, read from the current chapter's chapter.json.
@@ -26,7 +31,7 @@ export class Progression {
 
   get chapter(): ChapterDef | null {
     const id = this.state.text('chapter');
-    return (id ? this.content.chapter(id) : null) ?? this.content.firstChapter;
+    return (id ? this.content.chapter(id) : null) ?? this.content.chapter(START_CHAPTER) ?? this.content.firstChapter;
   }
 
   get shopUnlocked(): boolean {
@@ -67,11 +72,20 @@ export class Progression {
 
   /** The chapter's title card plays the first time Start Focus opens it. */
   needsTitleCard(chapter: ChapterDef): boolean {
-    return !this.state.flag(`seen.${chapter.id}`);
+    return chapter.titleCard && !this.state.flag(`seen.${chapter.id}`);
   }
 
   markTitleCardSeen(chapter: ChapterDef): void {
     this.state.set(`seen.${chapter.id}`, true);
+  }
+
+  /** The chapter's intro plays on black before the menu, once. */
+  needsIntro(chapter: ChapterDef): boolean {
+    return chapter.intro !== null && !this.state.flag(`intro.${chapter.id}`);
+  }
+
+  markIntroSeen(chapter: ChapterDef): void {
+    this.state.set(`intro.${chapter.id}`, true);
   }
 
   /** The next Start Focus opens this chapter, from its day count. False if it does not exist. */

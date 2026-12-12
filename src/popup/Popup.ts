@@ -6,11 +6,26 @@ const CREAM = 0xfffbf7;
 const TERRACOTTA = 0xd97757;
 const TERRACOTTA_HOT = 0xc86646;
 const LINE = 0xe6d6c5;
+const SOFT = 0xf6e3d6;
+const TERRACOTTA_TEXT = '#c4613f';
+const WARNING = 0xc8433a;
+const MUTED = '#8a6f60';
 
-/** One card. Later callers can pass their own title, text, and button. */
+/**
+ * One card. Only text is needed. eyebrow, points, warning, and footer turn it into
+ * the larger card used for instructions, such as the welcome card on the first focus.
+ */
 export interface PopupMessage {
+  /** Small capitals above the title. */
+  eyebrow?: string;
   title?: string;
   text: string;
+  /** Numbered steps under the text. */
+  points?: readonly string[];
+  /** Red banner under the steps, in capitals. */
+  warning?: string;
+  /** Short italic line above the button. */
+  footer?: string;
   /** Button label. Defaults to OK. */
   confirm?: string;
 }
@@ -52,7 +67,7 @@ export class Popup {
   /** Resolves when this card is dismissed. A card already up waits its turn. */
   show(message: PopupMessage): Promise<void> {
     const text = message.text.trim();
-    if (text.length === 0 && !(message.title ?? '').trim()) {
+    if (text.length === 0 && !(message.title ?? '').trim() && !message.points?.length) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -119,58 +134,175 @@ export class Popup {
       return;
     }
     this.root.removeChildren().forEach((child) => child.destroy({ children: true }));
+    const message = pending.message;
+    const rich = Boolean(message.title || message.eyebrow || message.points?.length || message.warning || message.footer);
 
     const dim = new Graphics();
-    dim.rect(0, 0, this.side, this.side).fill({ color: 0x000000, alpha: 0.45 });
+    dim.rect(0, 0, this.side, this.side).fill({ color: 0x000000, alpha: rich ? 0.55 : 0.45 });
     this.root.addChild(dim);
 
-    const cardWidth = Math.min(440, Math.max(240, this.side - 80));
-    const textWidth = cardWidth - 56;
-    const title = pending.message.title?.trim() ?? '';
-    const titleText = title.length > 0 ? this.label(title, 28, GAME_FONTS.display, '700', textWidth) : null;
-    const body = this.label(pending.message.text, 22, GAME_FONTS.cozy, '600', textWidth);
-    const buttonWidth = 148;
-    const buttonHeight = 48;
-    const gap = 22;
-    const padTop = 32;
-    const padBottom = 28;
-    const titleBlock = titleText ? titleText.height + 14 : 0;
-    const cardHeight = padTop + titleBlock + body.height + gap + buttonHeight + padBottom;
+    // The large card keeps one layout and scales down on a small frame, so its lines never rewrap.
+    const cardWidth = rich ? 540 : Math.min(440, Math.max(240, this.side - 80));
+    const pad = rich ? 40 : 28;
+    const textWidth = cardWidth - pad * 2;
+    const center = this.side / 2;
+    const content = new Container();
+    let cursor = 0;
+    const place = (item: Container, height: number, after: number) => {
+      item.y += cursor;
+      content.addChild(item);
+      cursor += height + after;
+    };
+
+    if (message.eyebrow?.trim()) {
+      const eyebrow = new Text({
+        text: message.eyebrow.trim().toUpperCase(),
+        anchor: { x: 0.5, y: 0 },
+        style: { fill: TERRACOTTA_TEXT, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 13, letterSpacing: 3 },
+      });
+      eyebrow.x = center;
+      place(eyebrow, eyebrow.height, 10);
+    }
+    const title = message.title?.trim() ?? '';
+    if (title.length > 0) {
+      const titleText = this.label(title, rich ? 38 : 28, GAME_FONTS.display, '700', textWidth);
+      titleText.x = center;
+      place(titleText, titleText.height, rich ? 6 : 14);
+      if (rich) {
+        const rule = new Graphics();
+        rule.roundRect(center - 28, 8, 56, 4, 2).fill({ color: TERRACOTTA });
+        place(rule, 12, 18);
+      }
+    }
+    if (message.text) {
+      const body = this.label(message.text, rich ? 20 : 22, GAME_FONTS.cozy, '600', textWidth);
+      body.x = center;
+      place(body, body.height, rich ? 22 : 22);
+    }
+
+    const points = message.points ?? [];
+    if (points.length > 0) {
+      const list = new Container();
+      const badge = 30;
+      const rowGap = 14;
+      const listX = center - textWidth / 2;
+      let rowY = 0;
+      points.forEach((point, index) => {
+        const circle = new Graphics();
+        circle.circle(listX + badge / 2, rowY + badge / 2, badge / 2).fill({ color: SOFT });
+        const number = new Text({
+          text: String(index + 1),
+          anchor: 0.5,
+          style: { fill: TERRACOTTA_TEXT, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 16 },
+        });
+        number.position.set(listX + badge / 2, rowY + badge / 2);
+        const line = new Text({
+          text: point,
+          style: {
+            fill: INK,
+            fontFamily: GAME_FONTS.cozy,
+            fontWeight: '600',
+            fontSize: 18,
+            wordWrap: true,
+            wordWrapWidth: textWidth - badge - 16,
+            lineHeight: 24,
+          },
+        });
+        line.position.set(listX + badge + 16, rowY + Math.max(0, (badge - Math.min(line.height, 24)) / 2));
+        list.addChild(circle, number, line);
+        rowY += Math.max(badge, line.height + (badge - 24) / 2) + rowGap;
+      });
+      place(list, rowY - rowGap, 24);
+    }
+
+    if (message.warning?.trim()) {
+      const banner = new Container();
+      const caption = new Text({
+        text: message.warning.trim().toUpperCase(),
+        anchor: 0.5,
+        style: {
+          fill: '#fffaf5',
+          fontFamily: GAME_FONTS.display,
+          fontWeight: '700',
+          fontSize: 26,
+          letterSpacing: 2,
+          align: 'center',
+          wordWrap: true,
+          wordWrapWidth: textWidth - 32,
+        },
+      });
+      const bannerHeight = caption.height + 28;
+      const plate = new Graphics();
+      plate.roundRect(center - textWidth / 2, 0, textWidth, bannerHeight, 16).fill({ color: WARNING });
+      plate.roundRect(center - textWidth / 2 + 5, 5, textWidth - 10, bannerHeight - 10, 12)
+        .stroke({ color: 0xffffff, alpha: 0.35, width: 2 });
+      caption.position.set(center, bannerHeight / 2);
+      banner.addChild(plate, caption);
+      place(banner, bannerHeight, message.footer ? 16 : 24);
+    }
+
+    if (message.footer?.trim()) {
+      const footer = new Text({
+        text: message.footer.trim(),
+        anchor: { x: 0.5, y: 0 },
+        style: { fill: MUTED, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 18, fontStyle: 'italic' },
+      });
+      footer.x = center;
+      place(footer, footer.height, 22);
+    }
+
+    const buttonWidth = rich ? 220 : 148;
+    const buttonHeight = rich ? 54 : 48;
+    const buttonOffset = cursor;
+    cursor += buttonHeight;
+
+    const padTop = rich ? 36 : 32;
+    const padBottom = rich ? 34 : 28;
+    const cardHeight = padTop + cursor + padBottom;
     const cardX = (this.side - cardWidth) / 2;
-    const cardY = Math.max(24, (this.side - cardHeight) / 2);
+    const cardY = (this.side - cardHeight) / 2;
+    // A tall card on a small frame shrinks around the middle instead of running off it.
+    const scale = Math.min(1, (this.side - 32) / cardHeight, (this.side - 32) / cardWidth);
+    const group = new Container();
+    group.pivot.set(center, this.side / 2);
+    group.position.set(center, this.side / 2);
+    group.scale.set(scale);
+    this.root.addChild(group);
 
     const card = new Graphics();
-    card.roundRect(cardX, cardY, cardWidth, cardHeight, 28).fill({ color: CREAM }).stroke({ color: LINE, width: 2 });
-    this.root.addChild(card);
-
-    let cursor = cardY + padTop;
-    if (titleText) {
-      titleText.position.set(this.side / 2, cursor);
-      this.root.addChild(titleText);
-      cursor += titleText.height + 14;
+    if (rich) {
+      card.roundRect(cardX, cardY + 8, cardWidth, cardHeight, 30).fill({ color: 0x000000, alpha: 0.18 });
     }
-    body.position.set(this.side / 2, cursor);
-    this.root.addChild(body);
-    cursor += body.height + gap;
+    card.roundRect(cardX, cardY, cardWidth, cardHeight, 30).fill({ color: CREAM }).stroke({ color: LINE, width: 2 });
+    group.addChild(card);
+    content.y = cardY + padTop;
+    group.addChild(content);
 
-    const buttonX = (this.side - buttonWidth) / 2;
+    const buttonX = center - buttonWidth / 2;
+    const buttonY = cardY + padTop + buttonOffset;
     const button = new Graphics();
-    button.roundRect(buttonX, cursor, buttonWidth, buttonHeight, 24).fill({
+    button.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, buttonHeight / 2).fill({
       color: this.hover ? TERRACOTTA_HOT : TERRACOTTA,
     });
     const caption = new Text({
-      text: pending.message.confirm?.trim() || 'OK',
+      text: message.confirm?.trim() || 'OK',
       anchor: 0.5,
       style: {
         fill: '#fffaf5',
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '700',
-        fontSize: 20,
+        fontSize: rich ? 21 : 20,
       },
     });
-    caption.position.set(this.side / 2, cursor + buttonHeight / 2);
-    this.root.addChild(button, caption);
-    this.button = { x: buttonX, y: cursor, width: buttonWidth, height: buttonHeight };
+    caption.position.set(center, buttonY + buttonHeight / 2);
+    group.addChild(button, caption);
+    const middle = this.side / 2;
+    this.button = {
+      x: center + (buttonX - center) * scale,
+      y: middle + (buttonY - middle) * scale,
+      width: buttonWidth * scale,
+      height: buttonHeight * scale,
+    };
   }
 
   private label(text: string, size: number, family: string, weight: '600' | '700', width: number): Text {

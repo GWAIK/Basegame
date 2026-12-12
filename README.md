@@ -40,12 +40,12 @@ content/
         level-1/
       story/
         level-1.ink       this chapter's knots, one file per level
-  levels/                 levels outside any chapter
+  levels-utility/         levels outside any chapter: the menu, test benches
     menu/
     level-sandbox-lock/
   story/
     story.ink             global VAR lines, and INCLUDE session.ink
-    session.ink           focus_begin and focus_end, written by hand
+    session.ink           knots the engine calls for every chapter (empty for now), written by hand
   shared/                 art and sound used by more than one level
     backgrounds/
     audio/
@@ -56,7 +56,7 @@ content/
 
 Everything here is found automatically. A new chapter is a folder with a `chapter.json`, a new level is a folder with a `level.json`, and a new `.ink` file in a chapter's `story/` folder is included by itself. No code change, and nothing to register. Pictures and sounds go in `shared/` when another level uses them too.
 
-A level inside a chapter has a full id made of both folder names: `chapter-1/level-2`. A level in `content/levels` keeps its folder name: `menu`.
+A level inside a chapter has a full id made of both folder names: `chapter-1/level-2`. A level in `content/levels-utility` keeps its folder name: `menu`.
 
 Images can be PNG, JPG, or WEBP. An animated WebP loops by itself at the timing stored in the file, including in Safari. Sound files can be MP3, OGG, WAV, or M4A.
 
@@ -106,8 +106,8 @@ Put the image in `content/shared/backgrounds/`, then add an entry to `scenes` in
 | Field | Effect |
 | --- | --- |
 | `startScene` | Scene opened when the level starts. Defaults to the first one |
-| `name` | Label in the debug panel |
-| `timer` | `countdown` is the one-minute clock, the default in a chapter. `racing` is the huge red clock. `none` hides it, the default in `content/levels` |
+| `name` | Label in the editor dock |
+| `timer` | `countdown` is the one-minute clock, the default in a chapter. `racing` is the huge red clock. `none` hides it, the default in `content/levels-utility` |
 | `ambience` | Looping background sound. On a scene, it replaces the level's ambience |
 | `fit` | `cover` fills the screen and crops the edges. `contain` shows the whole image, with bars around it |
 | `background` | Image path. Leave it out for a dark placeholder |
@@ -124,7 +124,7 @@ The `$schema` line gives autocomplete and inline errors in Cursor and VS Code.
 
 ### New level
 
-Add `content/chapters/chapter-1/levels/level-4/level.json`, then add `{ "id": "level-4" }` to `levels` in that chapter's `chapter.json`. Point its scenes at the files in `shared/`. The debug panel lists it on the next reload. The red box warns about a level folder missing from `chapter.json`, and about an entry with no folder.
+Add `content/chapters/chapter-1/levels/level-4/level.json`, then add `{ "id": "level-4" }` to `levels` in that chapter's `chapter.json`. Point its scenes at the files in `shared/`. The editor dock lists it on the next reload. The red box warns about a level folder missing from `chapter.json`, and about an entry with no folder.
 
 ### Chapters
 
@@ -179,11 +179,11 @@ A plain value means equal. An object holds one comparison: `==`, `!=`, `>`, `>=`
 
 `{ "set": { "found_key": true } }` writes keys. A key that is an Ink `VAR` changes in Ink too. Ink can also read an engine key when a `VAR` with the same name in underscores exists: `VAR item_wireless_mouse = false` follows the purchase.
 
-The state lasts until the page reloads, like before. `game.state.snapshot()` and `restore()` are what a save will use. Debug panel → State → Log state prints it.
+The state lasts until the page reloads, like before. `game.state.snapshot()` and `restore()` are what a save will use. The editor dock's State tab shows and edits it.
 
 ### Menu
 
-The game opens `content/levels/menu` when that folder exists. It is a normal level. The title is a `texts` line, and Play, Settings, and Quit are triggers with a `label`. Settings is another scene in the same level, with Fullscreen, a Back button, and a smaller Dev mode button. Fullscreen uses `{ "fullscreen": true }` and the button reads On or Off. Escape leaves fullscreen as well. Start Focus uses `{ "focus": true }`, Shop uses `{ "shop": true }`. Quit uses `{ "quit": true }`. Dev mode uses `{ "dev": true }` and shows the debug panel, including in a published build. Change the words, positions, and sounds in that `level.json`.
+The game opens `content/levels-utility/menu` when that folder exists. It is a normal level. The title is a `texts` line, and Play, Settings, and Quit are triggers with a `label`. Settings is another scene in the same level, with Fullscreen, a Back button, and a smaller Dev mode button. Fullscreen uses `{ "fullscreen": true }` and the button reads On or Off. Escape leaves fullscreen as well. Start Focus uses `{ "focus": true }`, Shop uses `{ "shop": true }`. Quit uses `{ "quit": true }`. Dev mode uses `{ "dev": true }` and opens the editor dock, including in a published build. Change the words, positions, and sounds in that `level.json`.
 
 ### Sound and clicks
 
@@ -202,7 +202,7 @@ The game opens `content/levels/menu` when that folder exists. It is a normal lev
 | `{ "focus": true }` | Title card the first time, the one-minute picker, then the chapter's level for the day |
 | `{ "shop": true }` | Opens the shop |
 | `{ "quit": true }` | Tries to close the window. If the tab stays open, a line asks the player to close it |
-| `{ "dev": true }` | Shows or hides the debug panel and the scene tools |
+| `{ "dev": true }` | Shows or hides the editor dock (same as Shift+F6) |
 | `{ "fullscreen": true }` | Fills the screen, or returns to the window. The button label follows |
 | `{ "shake": true }` | Shakes the camera. An object can set `intensity` and `duration` |
 | `{ "lock": "door" }` | Opens that combination lock of the level, then stops the list. A solved lock does nothing |
@@ -213,7 +213,7 @@ The boxes are drawn by one component, `Triggers`. A scene parents it and sets wh
 
 With dev mode on, Triggers → Show boxes draws every box. Click one to select it: drag the box to move it, drag a white handle to resize it. Values shows `id`, `x`, `y`, `width`, and `height`. Copy values puts that line on the clipboard so it can replace the trigger in `level.json`. While the boxes are shown, a click edits instead of running the action. Dev mode is on during local development. In a published build, Settings → Dev mode turns it on.
 
-The browser stays silent until the first click or key press. The ambience and any sound requested before that start on that gesture. The debug panel has a Master slider for the whole mix.
+The browser stays silent until the first click or key press. The ambience and any sound requested before that start on that gesture. The editor dock's Play tab has a Master slider for the whole mix.
 
 ### Combination locks
 
@@ -253,7 +253,7 @@ Each arrow turns its wheel one step, and a click on a wheel turns it forward. Th
 
 Code can listen too: `game.events.on('lock:solved', ({ levelId, lockId }) => …)`. `lock:open` and `lock:close` exist as well. Solved locks and wheel positions last until the page reloads, like the rest of the progression.
 
-`content/levels/level-sandbox-lock` is a test bench for this. In development, `http://localhost:5173/?level=level-sandbox-lock` opens it directly. `?level=chapter-1/level-3` opens a chapter level the same way. The scene tools have Reset locks under Locks.
+`content/levels-utility/level-sandbox-lock` is a test bench for this. In development, `http://localhost:5173/?level=level-sandbox-lock` opens it directly. `?level=chapter-1/level-3` opens a chapter level the same way. The scene tools have Reset locks under Locks.
 
 ### Place a character
 
@@ -294,7 +294,7 @@ A fact set with `~ reply = "surprised"` stays true for the rest of the game, so 
 npm run builder          # opens /builder.html
 # or, with the game already running:
 # open http://localhost:5173/builder.html
-# Debug panel → Dialogues → Open builder
+# Editor dock (Shift+F6) → Builder
 ```
 
 1. Edit the story in the builder (facts, chapters, levels, knots, lines, choices, commands, conditions).
@@ -314,13 +314,53 @@ Mistakes in content do not crash the game. In development, a red box lists each 
 
 File names are case-sensitive on itch.io. `Hana.webp` and `hana.webp` are different files there, even if your computer treats them as the same. The red box warns about this.
 
-## Debug panel
+## Chapter Reboot
 
-In development, a panel on the right lists every level (with its chapter), scene, and dialogue found in `content/`, plus camera tuning, test events, and the game state. Press H to hide or show it. It is not included in a build.
+`content/chapters/chapter-reboot/` is the chapter a new game starts on (`START_CHAPTER` in `src/progression/Progression.ts`). Chapter 1 is still there; switch to it from the editor dock, State tab.
 
-### Scene
+It must look like a real Pomodoro app until Iris notices the player, so `chapter.json` sets `"titleCard": false`.
 
-The Scene button, on the left, lists what the current scene draws: the background, characters, texts, and triggers. It is separate from the debug panel. Click a name, or click the asset on the picture, to select it. Drag it to move it. A character's corner handle changes its scale. A trigger's handles change its box. Hide takes it off the picture while you work; Close shows everything again. Copy values, then paste that line into `level.json`. A reload reads the file again, so a move is kept only after it is pasted. The Scene button is not included in a build.
+Iris is a student who sat down for one session on Oct 31, 2019 and never got up. She is sincere from start to end; the app is the only antagonist. Whenever the app notices her (or the player), it restores her and runs the clock down at full speed.
+
+| Session | What happens | Script |
+| --- | --- | --- |
+| 1 | Welcome card. Touching the screen logs "distractions"; Iris glances up once at 00:21. | `session1.ts` |
+| 2 | At 00:45 she talks to the player, scared. The app restores her and races the clock; "HELP ME" on the glass. | `session2.ts` |
+| 3 | At 00:40 she says hello word for word: she forgot. A note on her palm: "They erase you. Ask for memory." | `session3.ts` |
+| 4 | Needs Memory+. She remembers, stands at the glass and slows the clock (gauge). Tap the clock: History → PIN `1031` → Diagnostics (her watch, in her room). | `session4.ts`, `settingsApp.ts` |
+| 5 | Needs Night mode. Side arrows: study ↔ her bedroom. Jewelry box lock `0417` (her birthday, Settings → Iris). Give her the watch. | `session5.ts` |
+| 6 | With the watch she freezes the clock; her grip is the timer. Tap the version 7 times → Developer options → Release Iris. Grip runs out: she is restored and the session repeats. | `session6.ts` |
+
+Coins: 10 per session. Memory+ costs 30 (after session 3), Night mode 10 (after session 4).
+
+The scripts live in `src/levels/chapter-reboot/`, the dialogue in `story/reboot.ink` (knots `rb_*`, written by hand). The menu script (`menu.ts`) leaves a note from Iris between sessions and drops her name from the title after the release.
+
+**Temporary art.** Everything in `chapter-reboot/art/` is a placeholder. The new shots are drawn as SVG in `docs/art-brief/chapter-reboot/`, with a brief for the artist in `ART_BRIEF.md`. Replace the webp files and keep their names, or change the paths in `src/levels/chapter-reboot/common.ts`.
+
+**New engine pieces** a level script can use (`LevelContext`):
+
+- `toast({ from, text })` slides a notification down from the top, from the app or from Iris (`src/hud/Toast.ts`).
+- `openApp(doc, onAction)` opens the settings app: pages of rows, scrolling, PIN pads (`src/app/AppPanel.ts`).
+- `fx.rollback()`, `fx.write()` and `fx.fadeBlack()` draw the restore screen, words on the glass and cuts to black; `fx.setHold(fraction, label)` draws Iris's grip under the clock (`src/hud/ScreenFx.ts`).
+- `timer.setStep(ms)` slows or speeds the clock; `openLock(id)` opens one of the level's locks from a script.
+- `titleCard()`, `endDay()`, `goMenu()` and `preload()`.
+- The hooks `pointerDown`, `keyDown` and `summary` let a level react to every touch and write its own end-of-day report.
+
+## Editor dock
+
+Press **Shift+F6** to open the editor docked on the right; it works in a published build too (`{ "dev": true }` does the same). **H** folds it away and brings it back. Drag its left edge to widen it, and the bar between the two halves to resize them (double-click resets). The layout and the open sections are remembered in this browser.
+
+The top half picks the level (grouped by chapter) and the scene, then lists what the scene draws: the background, characters, texts, and triggers. A trigger that already ran says **spent**, one whose `requires` fails says **hidden**. The eye hides a thing on the picture while you work. **Select** lets you click and drag things in the scene: a character's corner handle changes its scale, a trigger's handles change its box. **Add** places a trigger, a text, or an image. **Builder** opens the dialogue builder over the game. The red counter at the bottom lists the content problems.
+
+The bottom half has three tabs:
+
+| Tab | What it does |
+| --- | --- |
+| Details | The selection's fields. Drag a field's name to scrub a number (Shift for ×10). A trigger also shows whether it is live, its `requires` with ✓ or ✗ on the current state, and its actions. **Level JSON** copies the line to paste into `level.json`. With nothing selected, it describes the scene and lists its triggers live. |
+| Play | Freeze the clock, take 10 s off, or end the focus now. Master volume, play any Ink knot, reset locks, shake or reset the camera. Under **Look tuning**, live sliders for the dialogue box, the timer, the pause screen, and the camera, each with a Copy button that gives the `*_CONFIG` object to paste into its `*Config.ts`. |
+| State | The game state by hand: current chapter, days done, title card seen, shop unlocked, coins, and each shop item. **Start Focus order** shows which level Start Focus opens next and which gate blocks it; click a level to open it. **All keys** lists every key with its value, editable, with a filter, a way to set a new key, Copy JSON, and Log. Ink VARs can be changed but not removed. |
+
+Edits in the dock change the running game only. A reload reads `level.json` again, so a move is kept only once its line is pasted into the file.
 
 ## Engine
 
@@ -349,8 +389,8 @@ src/
   animation/AnimatedWebp.ts    frame-by-frame WebP playback
   camera/                      mouse look, shake, headbob, tuning
   dialogue/                    dialogue box and sequencing
-  debug/                       debug panel, trigger boxes, and content problem list
-  editor/                      scene list, selection, and move handles
+  debug/                       dev tools loader, trigger boxes, and content problem list
+  editor/                      editor dock (outliner, Details, Play, State), selection, and move handles
 ```
 
 ```text
@@ -423,7 +463,7 @@ When a feature needs new data in `level.json`, for example clickable areas:
 
 ## Camera tuning
 
-All camera settings are in `src/camera/CameraConfig.ts`, and can be changed live from the debug panel.
+All camera settings are in `src/camera/CameraConfig.ts`, and can be changed live from the editor dock (Play → Camera).
 
 | Field | Effect |
 | --- | --- |

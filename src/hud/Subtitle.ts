@@ -11,7 +11,7 @@ const WIDTH = 640;
 const BOTTOM = 54;
 
 /**
- * A spoken line at the bottom of the frame: name, red rule, words. No plate, no click.
+ * A spoken line at the bottom of the frame: name, red rule, words on a soft dark plate. No click.
  * It does not wait and it does not stop the clock. A new line takes the place of the old one.
  */
 export class Subtitle {
@@ -19,6 +19,7 @@ export class Subtitle {
 
   private readonly speaker: Text;
   private readonly rule = new Graphics();
+  private readonly plate = new Graphics();
   private readonly body: Text;
   private holdMs = 0;
   private elapsed = 0;
@@ -56,7 +57,7 @@ export class Subtitle {
     });
     this.speaker.anchor.set(0.5, 0);
     this.body.anchor.set(0.5, 0);
-    this.root.addChild(this.speaker, this.rule, this.body);
+    this.root.addChild(this.plate, this.speaker, this.rule, this.body);
   }
 
   /** Holds about as long as it takes to read, unless holdMs says otherwise. */
@@ -110,6 +111,10 @@ export class Subtitle {
     this.rule.rect(-ruleLength / 2, ruleY, ruleLength, 2).fill({ color: 0xe10600 });
     this.body.position.set(0, ruleY + 10);
     const height = this.body.y + this.body.height;
+    // Soft dark plate so the white words read on a bright room.
+    const plateWidth = Math.max(this.body.width, this.speaker.width, ruleLength) + 56;
+    this.plate.clear();
+    this.plate.roundRect(-plateWidth / 2, -14, plateWidth, height + 28, 14).fill({ color: 0x0d0907, alpha: 0.58 });
     this.root.scale.set(scale);
     this.root.position.set(this.side / 2, this.side - (BOTTOM + height) * scale);
   }

@@ -9,12 +9,17 @@ const CHOICE_DIM_ALPHA = 0.45;
 /** Plate under the replies that are not highlighted. */
 const CHOICE_PLATE = 0x120d0b;
 const CHOICE_PLATE_ALPHA = 0.72;
+/** Soft dark plate behind a spoken line, so white words read on a bright room. */
+const LINE_PLATE = 0x0d0907;
+const LINE_PLATE_ALPHA = 0.58;
+const LINE_PLATE_PAD_X = 26;
+const LINE_PLATE_PAD_Y = 18;
 const NAME_GAP = 10;
 const TEXT_GAP = 12;
 
 /**
  * Screen-space dialogue. Parent it to the UI layer, not the camera world.
- * A spoken line is a portrait, a name, a rule, and the text, with no plate behind the words.
+ * A spoken line is a portrait, a name, a rule, and the text, on a soft dark plate.
  * Choices stay as their own list. The game hit-tests them from the click position.
  */
 export class DialogueBox {
@@ -24,6 +29,7 @@ export class DialogueBox {
   private readonly portraitMask = new Graphics();
   private readonly portraitSprite = new Sprite(Texture.EMPTY);
   private readonly rule = new Graphics();
+  private readonly plate = new Graphics();
   private readonly choiceDim = new Graphics();
   private readonly speaker: Text;
   private readonly body: Text;
@@ -65,7 +71,7 @@ export class DialogueBox {
     this.portrait.eventMode = 'none';
 
     this.choiceDim.visible = false;
-    this.root.addChild(this.choiceDim, this.portrait, this.speaker, this.rule, this.body);
+    this.root.addChild(this.choiceDim, this.plate, this.portrait, this.speaker, this.rule, this.body);
     this.root.visible = false;
     this.root.eventMode = 'none';
     ui.addChild(this.root);
@@ -217,6 +223,12 @@ export class DialogueBox {
     }
 
     const boxWidth = textX + lineLength;
+    const top = hasSpeaker ? Math.min(0, this.portrait.y) : 0;
+    this.plate.clear();
+    this.plate
+      .roundRect(-LINE_PLATE_PAD_X, top - LINE_PLATE_PAD_Y, boxWidth + LINE_PLATE_PAD_X * 2, cursor - top + LINE_PLATE_PAD_Y * 2, 14)
+      .fill({ color: LINE_PLATE, alpha: LINE_PLATE_ALPHA });
+    this.plate.visible = true;
     this.root.position.set((this.viewWidth - boxWidth) / 2, this.viewHeight - DIALOGUE_CONFIG.bottom - cursor);
   }
 
@@ -244,6 +256,7 @@ export class DialogueBox {
     this.speaker.visible = false;
     this.body.visible = false;
     this.rule.visible = false;
+    this.plate.visible = false;
     this.rule.clear();
     this.portrait.visible = false;
 

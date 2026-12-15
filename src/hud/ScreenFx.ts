@@ -1,6 +1,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
 import { TIMER_CONFIG } from '../timer/TimerConfig';
+import { COLOR, CSS, OUTLINE, RADIUS } from '../theme/palette';
 
 /** What a running effect needs each frame. Returns false once it is over. */
 type Effect = (deltaMS: number) => boolean;
@@ -22,10 +23,10 @@ export interface WriteOptions {
   color?: string;
 }
 
-const CREAM = 0xfffbf7;
-const LINE = 0xe6d6c5;
-const TERRACOTTA = 0xd97757;
-const ALARM = 0xc8433a;
+const CREAM = COLOR.paper;
+const LINE = COLOR.line;
+const TERRACOTTA = COLOR.accent;
+const ALARM = COLOR.danger;
 
 /**
  * Story effects drawn over the scene, under the popups: the app restoring Iris,
@@ -153,13 +154,13 @@ export class ScreenFx {
     const width = Math.min(420, this.side - 60);
     const height = 150;
     const plate = new Graphics();
-    plate.roundRect(0, 6, width, height, 24).fill({ color: 0x000000, alpha: 0.25 });
-    plate.roundRect(0, 0, width, height, 24).fill({ color: CREAM }).stroke({ color: error ? ALARM : LINE, width: 2 });
+    plate.roundRect(6, 6, width, height, RADIUS + 1).fill({ color: error ? ALARM : COLOR.ink });
+    plate.roundRect(0, 0, width, height, RADIUS + 1).fill({ color: CREAM }).stroke({ color: COLOR.ink, width: OUTLINE });
     const label = new Text({
       text: options.label,
       anchor: { x: 0.5, y: 0 },
       style: {
-        fill: '#4a372d',
+        fill: CSS.ink,
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '700',
         fontSize: 17,
@@ -172,7 +173,7 @@ export class ScreenFx {
     const percent = new Text({
       text: '0%',
       anchor: { x: 1, y: 0 },
-      style: { fill: '#a89280', fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 13 },
+      style: { fill: CSS.muted, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 13 },
     });
     const spinner = new Graphics();
     const bar = new Graphics();
@@ -201,17 +202,17 @@ export class ScreenFx {
       const target = error ? stutter(progress) : progress;
       shown += (target - shown) * Math.min(1, deltaMS / 90);
       bar.clear();
-      bar.roundRect(barX, barY, barWidth, 8, 4).fill({ color: 0xf1e6da });
-      bar.roundRect(barX, barY, Math.max(8, barWidth * shown), 8, 4).fill({ color: error ? ALARM : TERRACOTTA });
+      bar.rect(barX, barY, barWidth, 10).stroke({ color: COLOR.ink, width: OUTLINE });
+      bar.rect(barX + 3, barY + 3, Math.max(2, (barWidth - 6) * shown), 4).fill({ color: error ? ALARM : COLOR.ink });
       percent.text = `${Math.round(shown * 100)}%`;
 
       const angle = elapsed / 140;
       spinner.clear();
-      spinner.circle(width / 2, 34, 13).stroke({ color: 0xf1e6da, width: 4 });
+      spinner.circle(width / 2, 34, 13).stroke({ color: LINE, width: 3 });
       spinner
         .moveTo(width / 2 + Math.cos(angle) * 13, 34 + Math.sin(angle) * 13)
         .arc(width / 2, 34, 13, angle, angle + Math.PI * 0.6)
-        .stroke({ color: error ? ALARM : TERRACOTTA, width: 4, cap: 'round' });
+        .stroke({ color: error ? ALARM : TERRACOTTA, width: 3, cap: 'butt' });
 
       if (elapsed >= outStart + fade) {
         layer.destroy({ children: true });
@@ -311,7 +312,7 @@ export class ScreenFx {
     this.holdBar.roundRect(right - width, barY, width, 10, 5).fill({ color: 0x000000, alpha: 0.55 });
     this.holdBar
       .roundRect(right - width + 2, barY + 2, Math.max(0, (width - 4) * this.holdShown), 6, 3)
-      .fill({ color: low ? 0xe10600 : 0xf0b429, alpha: flicker });
+      .fill({ color: low ? COLOR.alarm : COLOR.speaker, alpha: flicker });
   }
 
   private drawBlack(): void {

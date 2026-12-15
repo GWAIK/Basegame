@@ -10,6 +10,7 @@ import { SceneHandles } from '../editor/SceneHandles';
 import { Triggers } from '../triggers/Triggers';
 import { GAME_FONTS } from '../theme/fonts';
 import { fitScene } from './fitScene';
+import { COLOR, CSS } from '../theme/palette';
 
 const PLACEHOLDER_WIDTH = 1920;
 const PLACEHOLDER_HEIGHT = 1080;
@@ -279,33 +280,38 @@ function compactMainMenu(scene: SceneDef): SceneDef {
 function createBackgroundPlaceholder(isMenu: boolean, compactMenu: boolean): Container {
   const root = new Container();
   const base = new Graphics();
-  base.rect(0, 0, PLACEHOLDER_WIDTH, PLACEHOLDER_HEIGHT).fill(isMenu ? 0xf6efe6 : 0x10131a);
+  base.rect(0, 0, PLACEHOLDER_WIDTH, PLACEHOLDER_HEIGHT).fill(isMenu ? COLOR.paperDim : 0x10131a);
   root.addChild(base);
 
   if (isMenu) {
+    // Dot grid, like a bullet-journal page.
     const glow = new Graphics();
-    glow.circle(960, 540, 440).fill({ color: 0xefe2d1, alpha: 0.78 });
-    glow.circle(960, 538, 290).fill({ color: 0xfbf7f2, alpha: 0.68 });
+    const step = 44;
+    for (let gx = step / 2; gx < PLACEHOLDER_WIDTH; gx += step) {
+      for (let gy = step / 2; gy < PLACEHOLDER_HEIGHT; gy += step) {
+        glow.circle(gx, gy, 2.2).fill({ color: COLOR.line });
+      }
+    }
 
     const cardWidth = 640;
     const cardTop = compactMenu ? 340 : 284;
     const cardHeight = compactMenu ? 396 : 508;
-    const dividerY = compactMenu ? 472 : 414;
+    const dividerY = compactMenu ? 472 : 400;
 
+    // A printed card: hard ink shadow, ink outline, small corners.
     const shadow = new Graphics();
-    shadow.roundRect(960 - cardWidth / 2, cardTop + 8, cardWidth, cardHeight, 44).fill({
-      color: 0xd8c3ad,
-      alpha: 0.32,
-    });
+    shadow.roundRect(960 - cardWidth / 2 + 12, cardTop + 12, cardWidth, cardHeight, 10).fill({ color: COLOR.ink });
 
     const card = new Graphics();
     card
-      .roundRect(960 - cardWidth / 2, cardTop, cardWidth, cardHeight, 44)
-      .fill({ color: 0xfffbf7, alpha: 0.98 })
-      .stroke({ color: 0xe6d6c5, width: 2.5, alpha: 0.95 });
+      .roundRect(960 - cardWidth / 2, cardTop, cardWidth, cardHeight, 10)
+      .fill({ color: COLOR.paper })
+      .stroke({ color: COLOR.ink, width: 4 });
 
+    // Ledger rule under the title: ink, then red pen.
     const divider = new Graphics();
-    divider.roundRect(960 - 56, dividerY, 112, 3, 1.5).fill({ color: 0xe6d6c5, alpha: 0.9 });
+    divider.rect(960 - cardWidth / 2 + 56, dividerY, cardWidth - 112, 4).fill({ color: COLOR.ink });
+    divider.rect(960 - cardWidth / 2 + 56, dividerY + 10, cardWidth - 112, 2).fill({ color: COLOR.accent });
 
     root.addChild(glow, shadow, card, divider);
   }
@@ -318,7 +324,7 @@ function createSceneText(item: TextDef, isMenu: boolean): Text {
     text: item.text,
     anchor: 0.5,
     style: {
-      fill: isMenu ? (isTimer ? '#3d2e26' : '#4a372d') : '#f4ebe1',
+      fill: isMenu ? CSS.ink : CSS.onDark,
       fontFamily: isTimer ? GAME_FONTS.mono : item.size >= 40 ? GAME_FONTS.display : GAME_FONTS.cozy,
       fontWeight: isTimer || item.size >= 40 ? '700' : '600',
       fontSize: item.size,

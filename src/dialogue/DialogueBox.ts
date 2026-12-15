@@ -1,9 +1,9 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
 import { DIALOGUE_CONFIG } from './DialogueConfig';
+import { COLOR, CSS, RADIUS } from '../theme/palette';
 
 const CHOICE_WIDTH = 820;
-const CHOICE_RED = 0xb01e2c;
 /** Darkens the whole scene while the replies are up, so white text reads on any background. */
 const CHOICE_DIM_ALPHA = 0.45;
 /** Plate under the replies that are not highlighted. */
@@ -43,7 +43,7 @@ export class DialogueBox {
     this.speaker = new Text({
       text: '',
       style: {
-        fill: '#f0b429',
+        fill: CSS.speaker,
         fontFamily: GAME_FONTS.display,
         fontStyle: 'italic',
         fontWeight: '700',
@@ -226,7 +226,7 @@ export class DialogueBox {
     const top = hasSpeaker ? Math.min(0, this.portrait.y) : 0;
     this.plate.clear();
     this.plate
-      .roundRect(-LINE_PLATE_PAD_X, top - LINE_PLATE_PAD_Y, boxWidth + LINE_PLATE_PAD_X * 2, cursor - top + LINE_PLATE_PAD_Y * 2, 14)
+      .roundRect(-LINE_PLATE_PAD_X, top - LINE_PLATE_PAD_Y, boxWidth + LINE_PLATE_PAD_X * 2, cursor - top + LINE_PLATE_PAD_Y * 2, RADIUS)
       .fill({ color: LINE_PLATE, alpha: LINE_PLATE_ALPHA });
     this.plate.visible = true;
     this.root.position.set((this.viewWidth - boxWidth) / 2, this.viewHeight - DIALOGUE_CONFIG.bottom - cursor);
@@ -305,15 +305,16 @@ function layoutChoice(row: Container, width: number, y: number, selected: boolea
   text.style.wordWrapWidth = width - textX - 16;
   const height = Math.max(46, text.height + 16);
   plate.clear();
+  // Every reply is clickable, so every reply wears yellow: a bar when idle, the whole plate when picked.
   if (selected) {
-    plate.rect(0, 0, width, height).fill({ color: CHOICE_RED });
+    plate.rect(0, 0, width, height).fill({ color: COLOR.action });
+    const mid = height / 2;
+    plate.poly([14, mid - 7, 14, mid + 7, 26, mid]).fill(COLOR.night);
   } else {
     plate.rect(0, 0, width, height).fill({ color: CHOICE_PLATE, alpha: CHOICE_PLATE_ALPHA });
+    plate.rect(0, 0, 4, height).fill({ color: COLOR.action });
   }
-  if (selected) {
-    const mid = height / 2;
-    plate.poly([14, mid - 7, 14, mid + 7, 26, mid]).fill(0xffffff);
-  }
+  text.style.fill = selected ? CSS.ink : CSS.white;
   text.position.set(textX, (height - text.height) / 2);
   row.position.set(0, y);
   return height;

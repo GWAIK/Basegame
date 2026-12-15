@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { CSS, RADIUS } from '../theme/palette';
 
 const FADE_IN_MS = 220;
 const FADE_OUT_MS = 420;
@@ -33,7 +34,7 @@ export class Subtitle {
     this.speaker = new Text({
       text: '',
       style: {
-        fill: '#f0b429',
+        fill: CSS.speaker,
         fontFamily: GAME_FONTS.display,
         fontStyle: 'italic',
         fontWeight: '700',
@@ -114,7 +115,7 @@ export class Subtitle {
     // Soft dark plate so the white words read on a bright room.
     const plateWidth = Math.max(this.body.width, this.speaker.width, ruleLength) + 56;
     this.plate.clear();
-    this.plate.roundRect(-plateWidth / 2, -14, plateWidth, height + 28, 14).fill({ color: 0x0d0907, alpha: 0.58 });
+    this.plate.roundRect(-plateWidth / 2, -14, plateWidth, height + 28, RADIUS).fill({ color: 0x0d0907, alpha: 0.58 });
     this.root.scale.set(scale);
     this.root.position.set(this.side / 2, this.side - (BOTTOM + height) * scale);
   }

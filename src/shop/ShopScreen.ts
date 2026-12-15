@@ -2,11 +2,8 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
 import { SHOP_ITEMS, type ShopItem, type ShopKind } from './catalog';
 import type { Wallet } from './Wallet';
+import { COLOR, CSS, drawActionButton, drawActionOutline, drawCard, OUTLINE, RADIUS, SHADOW } from '../theme/palette';
 
-const INK = 0x4a372d;
-const CREAM = 0xfffbf7;
-const TERRACOTTA = 0xd97757;
-const LINE = 0xe6d6c5;
 
 interface Hit {
   id: 'close' | string;
@@ -148,7 +145,7 @@ export class ShopScreen {
       this.wallet.coins,
       this.hover ?? '',
       this.scroll.toFixed(1),
-      SHOP_ITEMS.map((item) => (this.wallet.owns(item.id) ? '1' : '0')).join(''),
+      SHOP_ITEMS.map((item) => (this.wallet.owns(item.id) ? '1' : this.wallet.isOnSale(item) ? '0' : '-')).join(''),
     ].join('|');
     if (key === this.faceKey) {
       return;
@@ -164,151 +161,196 @@ export class ShopScreen {
   }
 
   private drawChip(right: number, top: number): void {
-    const label = coinLabel(this.wallet.coins, 22);
-    const width = label.width + 36;
-    const height = 36;
+    const label = coinLabel(this.wallet.coins, 18);
+    const width = label.width + 40;
+    const height = 34;
     const x = right - width;
     const plate = new Graphics();
-    plate.roundRect(x, top, width, height, 18).fill({ color: CREAM }).stroke({ color: LINE, width: 2 });
+    drawCard(plate, x, top, width, height, 3);
     drawCoin(plate, x + 16, top + height / 2, 7);
-    label.position.set(x + 28, top + height / 2);
+    label.position.set(x + 30, top + height / 2);
     this.root.addChild(plate, label);
   }
 
   private drawShop(): void {
     const pad = 22;
     const panel = new Graphics();
-    panel.roundRect(pad, pad, this.side - pad * 2, this.side - pad * 2, 28).fill({ color: CREAM });
+    drawCard(panel, pad, pad, this.side - pad * 2 - 6, this.side - pad * 2 - 6, 6);
     this.root.addChild(panel);
+    const inner = pad + 26;
+    const right = this.side - pad - 6 - 26;
 
+    const eyebrow = new Text({
+      text: 'FOCUS TOGETHER',
+      style: { fill: CSS.accent, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 12, letterSpacing: 2.5 },
+    });
+    eyebrow.position.set(inner, pad + 22);
     const title = new Text({
       text: 'Shop',
-      style: { fill: '#4a372d', fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 36 },
+      style: { fill: CSS.ink, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 40 },
     });
-    title.position.set(pad + 22, pad + 16);
-    this.root.addChild(title);
-
-    const coins = coinLabel(this.wallet.coins, 20);
-    coins.anchor.set(1, 0);
-    coins.position.set(this.side - pad - 62, pad + 24);
-    const coinMark = new Graphics();
-    drawCoin(coinMark, this.side - pad - 62 - coins.width - 16, pad + 36, 7);
-    this.root.addChild(coinMark, coins);
+    title.position.set(inner, pad + 36);
+    this.root.addChild(eyebrow, title);
 
     const closeSize = 36;
-    const closeX = this.side - pad - 18 - closeSize;
-    const closeY = pad + 16;
+    const closeX = right - closeSize;
+    const closeY = pad + 30;
     const close = new Graphics();
     const hot = this.hover === 'close';
-    close.roundRect(closeX, closeY, closeSize, closeSize, 18).fill({ color: hot ? 0xefe3d5 : 0xf7efe6 }).stroke({
-      color: hot ? TERRACOTTA : LINE,
-      width: 2,
-    });
+    drawActionOutline(close, closeX, closeY, closeSize, closeSize, hot);
     close
       .moveTo(closeX + 12, closeY + 12)
       .lineTo(closeX + closeSize - 12, closeY + closeSize - 12)
       .moveTo(closeX + closeSize - 12, closeY + 12)
       .lineTo(closeX + 12, closeY + closeSize - 12)
-      .stroke({ color: INK, width: 2, cap: 'round' });
+      .stroke({ color: COLOR.ink, width: 2, cap: 'square' });
     this.root.addChild(close);
-    this.hits.push({ id: 'close', x: closeX, y: closeY, width: closeSize, height: closeSize });
+    this.hits.push({ id: 'close', x: closeX, y: closeY, width: closeSize + SHADOW, height: closeSize + SHADOW });
 
-    this.listTop = pad + 72;
-    this.listX = pad + 16;
-    this.listHeight = this.side - pad - 16 - this.listTop;
+    const coins = coinLabel(this.wallet.coins, 20);
+    coins.anchor.set(1, 0.5);
+    coins.position.set(closeX - 22, closeY + closeSize / 2);
+    const coinMark = new Graphics();
+    drawCoin(coinMark, closeX - 22 - coins.width - 14, closeY + closeSize / 2, 7);
+    this.root.addChild(coinMark, coins);
+
+    // Ledger rule under the header: ink, then a thin red line.
+    const rule = new Graphics();
+    rule.rect(inner, pad + 92, right - inner, OUTLINE).fill({ color: COLOR.ink });
+    rule.rect(inner, pad + 97, right - inner, 1).fill({ color: COLOR.accent });
+    this.root.addChild(rule);
+
+    this.listTop = pad + 112;
+    this.listX = inner;
+    this.listHeight = this.side - pad - 30 - this.listTop;
     const content = new Container();
-    content.position.set(pad + 16, this.listTop - this.scroll);
+    content.position.set(inner, this.listTop - this.scroll);
     let cursor = 0;
-    cursor = this.addSection(content, 'Special', 'special', cursor, pad);
-    cursor = this.addSection(content, 'Utility', 'utility', cursor + 4, pad);
-    cursor = this.addSection(content, 'Decor', 'decor', cursor + 4, pad);
-    cursor = this.addSection(content, 'Maps', 'map', cursor + 4, pad);
+    const width = right - inner;
+    // Only what can be bought right now: on sale, not owned, affordable. Empty sections are left out.
+    const sections: [string, ShopKind][] = [['Special', 'special'], ['Utility', 'utility'], ['Decor', 'decor'], ['Maps', 'map']];
+    let shown = 0;
+    for (const [label, kind] of sections) {
+      const items = this.buyable(kind);
+      if (items.length > 0) {
+        cursor = this.addSection(content, label, items, shown === 0 ? cursor : cursor + 10, width);
+        shown += 1;
+      }
+    }
+    if (shown === 0) {
+      this.addEmpty(content, width);
+    }
     const mask = new Graphics();
-    mask.rect(pad + 8, this.listTop, this.side - pad * 2 - 16, this.listHeight).fill(0xffffff);
+    mask.rect(inner - 4, this.listTop, width + 12, this.listHeight).fill(0xffffff);
     content.mask = mask;
     this.root.addChild(mask, content);
     this.maxScroll = Math.max(0, cursor - this.listHeight);
     this.scroll = clamp(this.scroll, 0, this.maxScroll);
   }
 
-  private addSection(content: Container, title: string, kind: ShopKind, y: number, pad: number): number {
+  private buyable(kind: ShopKind): ShopItem[] {
+    return SHOP_ITEMS.filter(
+      (entry) =>
+        entry.kind === kind &&
+        (!entry.chapter || entry.chapter === this.chapterId) &&
+        this.wallet.isOnSale(entry) &&
+        !this.wallet.owns(entry.id) &&
+        this.wallet.coins >= entry.price,
+    );
+  }
+
+  private addSection(content: Container, title: string, items: readonly ShopItem[], y: number, width: number): number {
     const heading = new Text({
-      text: title,
-      style: { fill: '#a89280', fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 16, letterSpacing: 1.2 },
+      text: title.toUpperCase(),
+      style: { fill: CSS.accent, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 13, letterSpacing: 2.5 },
     });
-    heading.position.set(8, y);
+    heading.position.set(0, y);
     content.addChild(heading);
-    let cursor = y + 24;
-    const rowWidth = this.side - pad * 2 - 32;
-    const items = SHOP_ITEMS.filter((entry) => entry.kind === kind && (!entry.chapter || entry.chapter === this.chapterId));
-    if (items.length === 0) {
-      this.addComingSoon(content, cursor, rowWidth);
-      return cursor + 58;
-    }
+    let cursor = y + 26;
     for (const item of items) {
-      this.addRow(content, item, cursor, rowWidth);
-      cursor += 58;
+      this.addRow(content, item, cursor, width);
+      cursor += ROW_HEIGHT;
     }
     return cursor;
   }
 
-  private addComingSoon(content: Container, y: number, width: number): void {
-    const row = new Graphics();
-    row.roundRect(0, y, width, 52, 14).fill({ color: 0xf7efe6 }).stroke({ color: LINE, width: 1.5 });
+  private addEmpty(content: Container, width: number): void {
     const label = new Text({
-      text: 'Coming soon',
-      style: { fill: '#a89280', fontFamily: GAME_FONTS.cozy, fontWeight: '600', fontSize: 16 },
+      text: 'Nothing for sale right now.\nKeep focusing to earn coins.',
+      style: {
+        fill: CSS.muted,
+        fontFamily: GAME_FONTS.display,
+        fontWeight: '600',
+        fontStyle: 'italic',
+        fontSize: 20,
+        align: 'center',
+        lineHeight: 30,
+      },
     });
-    label.anchor.set(0.5);
-    label.position.set(width / 2, y + 26);
-    content.addChild(row, label);
+    label.anchor.set(0.5, 0);
+    label.position.set(width / 2, 40);
+    content.addChild(label);
   }
 
   private addRow(content: Container, item: ShopItem, y: number, width: number): void {
     const owned = this.wallet.owns(item.id);
     const affordable = this.wallet.coins >= item.price;
     const hot = this.hover === item.id;
+    // A ledger line: no box, an ink rule on top, a light one under.
     const row = new Graphics();
-    row.roundRect(0, y, width, 52, 14).fill({ color: hot && !owned ? 0xf7efe6 : 0xfffbf7 }).stroke({
-      color: LINE,
-      width: 1.5,
-    });
+    row.rect(0, y, width, 1).fill({ color: COLOR.ink });
+    row.rect(0, y + ROW_HEIGHT - 1, width, 1).fill({ color: COLOR.line });
     const name = new Text({
       text: item.name,
-      style: { fill: '#4a372d', fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 18 },
+      style: { fill: CSS.ink, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 20 },
     });
-    name.position.set(16, y + 6);
+    name.position.set(0, y + 10);
     const blurb = new Text({
       text: item.blurb,
-      style: { fill: '#a89280', fontFamily: GAME_FONTS.cozy, fontWeight: '600', fontSize: 13 },
-    });
-    blurb.position.set(16, y + 26);
-    content.addChild(row, name, blurb);
-
-    const buttonW = 92;
-    const buttonH = 32;
-    const buttonX = width - buttonW - 12;
-    const buttonY = y + 10;
-    const button = new Graphics();
-    if (owned) {
-      button.roundRect(buttonX, buttonY, buttonW, buttonH, 16).fill({ color: 0xf3ebe3 });
-    } else if (affordable) {
-      button.roundRect(buttonX, buttonY, buttonW, buttonH, 16).fill({ color: hot ? 0xc86646 : TERRACOTTA });
-    } else {
-      button.roundRect(buttonX, buttonY, buttonW, buttonH, 16).fill({ color: 0xefe4da });
-    }
-    const caption = new Text({
-      text: owned ? 'Owned' : `${item.price}`,
-      anchor: 0.5,
       style: {
-        fill: owned ? '#a89280' : affordable ? '#fffaf5' : '#c4b2a4',
+        fill: CSS.inkSoft,
         fontFamily: GAME_FONTS.cozy,
-        fontWeight: '700',
-        fontSize: 15,
+        fontWeight: '500',
+        fontSize: 13,
+        wordWrap: true,
+        wordWrapWidth: width - 140,
       },
     });
-    caption.position.set(buttonX + buttonW / 2, buttonY + buttonH / 2);
+    blurb.position.set(0, y + 38);
+    content.addChild(row, name, blurb);
+
+    const buttonW = 96;
+    const buttonH = 36;
+    const buttonX = width - buttonW - SHADOW;
+    const buttonY = y + (ROW_HEIGHT - buttonH) / 2 - 1;
+    const button = new Graphics();
+    let captionText = `${item.price}`;
+    let captionFill: string = CSS.ink;
+    if (owned) {
+      captionText = '✓ Owned';
+      captionFill = CSS.good;
+    } else if (affordable) {
+      drawActionButton(button, buttonX, buttonY, buttonW, buttonH, RADIUS, hot);
+    } else {
+      // Too expensive: not clickable, so not yellow. A dashed-looking empty slot.
+      button.roundRect(buttonX, buttonY, buttonW, buttonH, RADIUS).stroke({ color: COLOR.line, width: OUTLINE });
+      captionFill = CSS.faint;
+    }
+    const caption = new Text({
+      text: captionText,
+      anchor: 0.5,
+      style: { fill: captionFill, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 15 },
+    });
+    const sink = hot && affordable && !owned ? SHADOW - 1 : 0;
+    const showCoin = !owned;
+    const captionX = buttonX + buttonW / 2 + (showCoin ? 9 : 0) + sink;
+    caption.position.set(captionX, buttonY + buttonH / 2 + sink);
     content.addChild(button, caption);
+    if (showCoin) {
+      const coin = new Graphics();
+      drawCoin(coin, captionX - caption.width / 2 - 11, buttonY + buttonH / 2 + sink, 6, !affordable);
+      content.addChild(coin);
+    }
     if (!owned) {
       const screenY = this.listTop - this.scroll + buttonY;
       if (screenY + buttonH >= this.listTop && screenY <= this.listTop + this.listHeight) {
@@ -316,31 +358,29 @@ export class ShopScreen {
           id: item.id,
           x: this.listX + buttonX,
           y: screenY,
-          width: buttonW,
-          height: buttonH,
+          width: buttonW + SHADOW,
+          height: buttonH + SHADOW,
         });
       }
     }
   }
 }
 
+const ROW_HEIGHT = 70;
+
 function coinLabel(coins: number, size: number): Text {
-  const label = new Text({
+  return new Text({
     text: `${coins}`,
     anchor: { x: 0, y: 0.5 },
-    style: {
-      fill: '#4a372d',
-      fontFamily: GAME_FONTS.cozy,
-      fontWeight: '700',
-      fontSize: size,
-    },
+    style: { fill: CSS.ink, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: size },
   });
-  return label;
 }
 
-function drawCoin(graphics: Graphics, x: number, y: number, radius: number): void {
-  graphics.circle(x, y, radius).fill({ color: TERRACOTTA });
-  graphics.circle(x, y, radius * 0.45).fill({ color: 0xfff3ea });
+/** A coin stamped in red pen: a ring and a dot. Faint when it cannot be spent. */
+function drawCoin(graphics: Graphics, x: number, y: number, radius: number, faint = false): void {
+  const color = faint ? COLOR.line : COLOR.accent;
+  graphics.circle(x, y, radius).stroke({ color, width: 2 });
+  graphics.circle(x, y, radius * 0.35).fill({ color });
 }
 
 function clamp(value: number, min: number, max: number): number {

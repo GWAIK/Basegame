@@ -4,17 +4,14 @@ import { LOCK_CONFIG } from './LockConfig';
 import { matchesCombination, turnWheel, wheelValue, type LockState } from './lockLogic';
 import type { LockStore } from './LockStore';
 import type { LockDef, LockSoundCue } from './types';
+import { COLOR, CSS, drawActionButton, drawActionOutline, OUTLINE, RADIUS, SHADOW } from '../theme/palette';
 
-const INK = '#4a372d';
-const CREAM = 0xfffbf7;
-const CREAM_DIM = 0xf7efe6;
-const TERRACOTTA = 0xd97757;
-const TERRACOTTA_HOT = 0xc86646;
-const LINE = 0xe6d6c5;
+const INK = CSS.ink;
+const CREAM = COLOR.paper;
 const PLATE = 0x3b3631;
 const PLATE_EDGE = 0x5a5047;
-const SOLVED = 0x6a9a5b;
-const SOLVED_FILL = 0xe6f1df;
+const SOLVED = COLOR.good;
+const SOLVED_FILL = COLOR.goodSoft;
 
 /**
  * What the game lends a lock while it is open.
@@ -243,7 +240,7 @@ export class LockScreen {
     const y = (side - height) / 2;
     this.drawPlate(x, y, width, height, solved);
 
-    const title = label(def.title, width * 0.058, GAME_FONTS.display, '#fffaf5');
+    const title = label(def.title, width * 0.058, GAME_FONTS.display, CSS.white);
     title.anchor.set(0.5, 0);
     title.position.set(side / 2, y + height * 0.07);
     this.root.addChild(title);
@@ -309,17 +306,14 @@ export class LockScreen {
     const y = top + inset;
     const hot = this.hover === 'close';
     const close = new Graphics();
-    close.roundRect(x, y, size, size, size / 2).fill({ color: hot ? TERRACOTTA : CREAM_DIM }).stroke({
-      color: hot ? TERRACOTTA_HOT : LINE,
-      width: 2,
-    });
+    drawActionOutline(close, x, y, size, size, hot);
     const arm = size * 0.32;
     close
       .moveTo(x + arm, y + arm)
       .lineTo(x + size - arm, y + size - arm)
       .moveTo(x + size - arm, y + arm)
       .lineTo(x + arm, y + size - arm)
-      .stroke({ color: hot ? CREAM : 0x4a372d, width: 2.5, cap: 'round' });
+      .stroke({ color: INK, width: 2.5, cap: 'square' });
     this.root.addChild(close);
     this.hits.push({ id: 'close', x, y, width: size, height: size });
   }
@@ -336,12 +330,11 @@ export class LockScreen {
   ): void {
     const hot = !solved && this.hover === id;
     const button = new Graphics();
-    button.roundRect(x, y, width, height, height * 0.35).fill({ color: hot ? TERRACOTTA : CREAM_DIM }).stroke({
-      color: hot ? TERRACOTTA_HOT : LINE,
-      width: 2,
-    });
-    const cx = x + width / 2;
-    const cy = y + height / 2;
+    drawActionButton(button, x, y, width - 3, height - 3, RADIUS, hot);
+    // The arrow sinks with the yellow face under the pointer.
+    const sink = hot ? SHADOW - 1 : 0;
+    const cx = x + (width - 3) / 2 + sink;
+    const cy = y + (height - 3) / 2 + sink;
     const half = Math.min(width, height) * 0.28;
     button
       .poly([
@@ -349,7 +342,7 @@ export class LockScreen {
         cx + half, cy - (half * 0.6 * pointsDown),
         cx, cy + (half * 0.6 * pointsDown),
       ])
-      .fill({ color: hot ? CREAM : TERRACOTTA });
+      .fill({ color: INK });
     button.alpha = solved ? 0.35 : 1;
     this.root.addChild(button);
     if (!solved) {
@@ -369,9 +362,9 @@ export class LockScreen {
     const id: HitId = `wheel:${wheel}`;
     const hot = !solved && this.hover === id;
     const frame = new Graphics();
-    frame.roundRect(x, y, width, height, width * 0.16).fill({ color: solved ? SOLVED_FILL : CREAM }).stroke({
-      color: solved ? SOLVED : hot ? TERRACOTTA : LINE,
-      width: 3,
+    frame.roundRect(x, y, width, height, RADIUS).fill({ color: solved ? SOLVED_FILL : hot ? COLOR.actionSoft : CREAM }).stroke({
+      color: solved ? SOLVED : COLOR.ink,
+      width: OUTLINE + 1,
     });
     this.root.addChild(frame);
 
@@ -379,7 +372,7 @@ export class LockScreen {
       text: value,
       anchor: 0.5,
       style: {
-        fill: solved ? '#3f6b35' : INK,
+        fill: solved ? CSS.goodDark : INK,
         fontFamily: GAME_FONTS.mono,
         fontWeight: '600',
         fontSize: Math.max(12, height * 0.5),

@@ -3,6 +3,7 @@ import { CAMERA_CONFIG } from '../camera/CameraConfig';
 import { fitScene } from '../scenes/fitScene';
 import { GAME_FONTS } from '../theme/fonts';
 import { PAUSE_BOARD_HEIGHT, PAUSE_BOARD_WIDTH, PAUSE_CONFIG } from './PauseConfig';
+import { COLOR, CSS, OUTLINE, RADIUS } from '../theme/palette';
 
 export type PauseAction = 'resume' | 'settings' | 'menu';
 
@@ -138,17 +139,17 @@ function drawButton(button: PauseButton, hovered: boolean): Container {
   const left = button.x - button.width / 2;
   const top = button.y - button.height / 2;
   const box = new Graphics();
-  const radius = Math.min(28, button.height / 2);
+  const radius = RADIUS;
   box
     .roundRect(left, top, button.width, button.height, radius)
-    .fill({ color: hovered ? 0x26211e : 0x171412, alpha: hovered ? 0.96 : 0.88 })
-    .stroke({ color: hovered ? 0xf3a871 : 0xf4f1ea, width: 2, alpha: hovered ? 0.85 : 0.28 });
+    .fill({ color: hovered ? COLOR.action : COLOR.night, alpha: hovered ? 1 : 0.92 })
+    .stroke({ color: COLOR.action, width: OUTLINE });
 
   const label = new Text({
     text: button.label,
     anchor: 0.5,
     style: {
-      fill: '#f4f1ea',
+      fill: hovered ? CSS.ink : CSS.action,
       fontFamily: GAME_FONTS.cozy,
       fontWeight: '600',
       fontSize: Math.max(18, Math.min(34, button.height * 0.42)),

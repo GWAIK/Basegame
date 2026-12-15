@@ -1,6 +1,8 @@
 import type { PopupMessage } from '../../popup/Popup';
 import { TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS } from '../../timer/TimerConfig';
 import type { LevelContext } from '../LevelScript';
+import { CSS } from '../../theme/palette';
+import { DAY_COINS } from '../../popup/dayReward';
 
 /**
  * Shared pieces of the "Reboot" chapter.
@@ -49,8 +51,8 @@ export const KEY = {
 
 /** Label of the gauge under the clock. */
 export const HOLD_LABEL = 'Iris is holding the clock';
-/** The clock glows this color while it can be tapped. */
-export const CLOCK_HINT = '#f0b429';
+/** The clock glows this color while it can be tapped: the clickable yellow. */
+export const CLOCK_HINT = CSS.action;
 
 /** The clock in the top-right corner, with room to miss a little. */
 export function onClock(ctx: LevelContext, x: number, y: number): boolean {
@@ -175,7 +177,10 @@ export async function flicker(ctx: LevelContext, beats: Beats, path: string, bac
 export function sessionReport(options: { note?: string; unlockedShop?: boolean }): PopupMessage {
   return {
     title: 'Session complete',
-    text: options.unlockedShop ? '+10 coins. The shop is now open.' : '+10 coins',
+    reward: `+${DAY_COINS} coins`,
+    text: options.unlockedShop
+      ? 'The shop is now open! Spend your coins there on items for you and Iris. Some of them unlock new sessions.'
+      : '',
     footer: options.note,
     confirm: 'Continue',
   };

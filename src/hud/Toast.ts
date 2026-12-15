@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { COLOR, CSS, OUTLINE, RADIUS } from '../theme/palette';
 
 /**
  * Who a notification comes from.
@@ -29,8 +30,8 @@ const DEFAULT_HOLD_MS = 4200;
 const WIDTH = 430;
 
 const STYLES = {
-  app: { plate: 0xfffbf7, line: 0xe6d6c5, title: '#4a372d', text: '#6b5446', muted: '#a89280', icon: 0xd97757 },
-  iris: { plate: 0x17100e, line: 0x5a1f1a, title: '#f0b429', text: '#f4ebe1', muted: '#8a6f60', icon: 0x7a1d16 },
+  app: { plate: COLOR.paper, line: COLOR.ink, title: CSS.ink, text: CSS.inkSoft, muted: CSS.muted, icon: COLOR.accent },
+  iris: { plate: COLOR.night, line: 0x5a1f1a, title: CSS.speaker, text: '#f4ebe1', muted: '#8a6f60', icon: 0x7a1d16 },
 } as const;
 
 /**
@@ -149,15 +150,15 @@ export class Toast {
       style: { fill: style.title, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 16 },
     });
     const when = new Text({
-      text: 'now',
-      style: { fill: style.muted, fontFamily: GAME_FONTS.cozy, fontWeight: '600', fontSize: 13 },
+      text: 'NOW',
+      style: { fill: style.muted, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 11, letterSpacing: 1.5 },
     });
     const body = new Text({
       text: current.message.text,
       style: {
         fill: style.text,
         fontFamily: GAME_FONTS.cozy,
-        fontWeight: '600',
+        fontWeight: '500',
         fontSize: 15,
         wordWrap: true,
         wordWrapWidth: textWidth,
@@ -171,13 +172,14 @@ export class Toast {
     const height = Math.max(iconSize + pad * 2, body.y + body.height + pad);
 
     const plate = new Graphics();
-    plate.roundRect(0, 4, WIDTH, height, 18).fill({ color: 0x000000, alpha: 0.18 });
-    plate.roundRect(0, 0, WIDTH, height, 18).fill({ color: style.plate }).stroke({ color: style.line, width: 1.5 });
+    // Printed like the rest of the app: hard shadow, outline, small corners.
+    plate.roundRect(4, 4, WIDTH, height, RADIUS + 1).fill({ color: COLOR.ink, alpha: current.message.from === 'app' ? 1 : 0.6 });
+    plate.roundRect(0, 0, WIDTH, height, RADIUS + 1).fill({ color: style.plate }).stroke({ color: style.line, width: OUTLINE });
     card.addChild(plate);
 
     const iconY = pad;
     if (current.icon) {
-      const mask = new Graphics().roundRect(pad, iconY, iconSize, iconSize, 10).fill(0xffffff);
+      const mask = new Graphics().roundRect(pad, iconY, iconSize, iconSize, RADIUS).fill(0xffffff);
       const sprite = new Sprite(current.icon);
       const fit = Math.max(iconSize / current.icon.width, iconSize / current.icon.height);
       sprite.scale.set(fit);
@@ -201,16 +203,16 @@ export class Toast {
 /** The app's mark: a rounded square with a small clock face. */
 function appIcon(x: number, y: number, size: number, color: number): Graphics {
   const icon = new Graphics();
-  icon.roundRect(x, y, size, size, 10).fill({ color });
+  icon.roundRect(x, y, size, size, RADIUS).fill({ color });
   const cx = x + size / 2;
   const cy = y + size / 2;
   const r = size * 0.27;
-  icon.circle(cx, cy, r).stroke({ color: 0xfffaf5, width: 2.5 });
+  icon.circle(cx, cy, r).stroke({ color: COLOR.paper, width: 2.5 });
   icon
     .moveTo(cx, cy - r * 0.62)
     .lineTo(cx, cy)
     .lineTo(cx + r * 0.5, cy + r * 0.3)
-    .stroke({ color: 0xfffaf5, width: 2.5, cap: 'round', join: 'round' });
+    .stroke({ color: COLOR.paper, width: 2.5, cap: 'square', join: 'miter' });
   return icon;
 }
 

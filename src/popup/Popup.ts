@@ -1,15 +1,12 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { COLOR, CSS, drawActionButton, drawCard, OUTLINE, RADIUS, SHADOW } from '../theme/palette';
 
-const INK = '#4a372d';
-const CREAM = 0xfffbf7;
-const TERRACOTTA = 0xd97757;
-const TERRACOTTA_HOT = 0xc86646;
-const LINE = 0xe6d6c5;
-const SOFT = 0xf6e3d6;
-const TERRACOTTA_TEXT = '#c4613f';
-const WARNING = 0xc8433a;
-const MUTED = '#8a6f60';
+const INK = CSS.ink;
+const ACCENT = COLOR.accent;
+const ACCENT_TEXT = CSS.accent;
+const WARNING = COLOR.danger;
+const MUTED = CSS.muted;
 
 /**
  * One card. Only text is needed. eyebrow, points, warning, and footer turn it into
@@ -19,6 +16,8 @@ export interface PopupMessage {
   /** Small capitals above the title. */
   eyebrow?: string;
   title?: string;
+  /** A big bold gain under the title, with a coin, such as "+10 coins". */
+  reward?: string;
   text: string;
   /** Numbered steps under the text. */
   points?: readonly string[];
@@ -135,17 +134,19 @@ export class Popup {
     }
     this.root.removeChildren().forEach((child) => child.destroy({ children: true }));
     const message = pending.message;
-    const rich = Boolean(message.title || message.eyebrow || message.points?.length || message.warning || message.footer);
+    const rich = Boolean(message.title || message.reward || message.eyebrow || message.points?.length || message.warning || message.footer);
 
     const dim = new Graphics();
-    dim.rect(0, 0, this.side, this.side).fill({ color: 0x000000, alpha: rich ? 0.55 : 0.45 });
+    dim.rect(0, 0, this.side, this.side).fill({ color: COLOR.night, alpha: 0.6 });
     this.root.addChild(dim);
 
-    // The large card keeps one layout and scales down on a small frame, so its lines never rewrap.
-    const cardWidth = rich ? 540 : Math.min(440, Math.max(240, this.side - 80));
-    const pad = rich ? 40 : 28;
+    // A printed sheet: everything sits on a left margin, like a page of a planner.
+    // The card keeps one layout and scales down on a small frame, so its lines never rewrap.
+    const cardWidth = rich ? 520 : Math.min(420, Math.max(240, this.side - 80));
+    const pad = rich ? 36 : 28;
     const textWidth = cardWidth - pad * 2;
     const center = this.side / 2;
+    const left = center - cardWidth / 2 + pad;
     const content = new Container();
     let cursor = 0;
     const place = (item: Container, height: number, after: number) => {
@@ -157,107 +158,117 @@ export class Popup {
     if (message.eyebrow?.trim()) {
       const eyebrow = new Text({
         text: message.eyebrow.trim().toUpperCase(),
-        anchor: { x: 0.5, y: 0 },
-        style: { fill: TERRACOTTA_TEXT, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 13, letterSpacing: 3 },
+        style: { fill: ACCENT_TEXT, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 13, letterSpacing: 2.5 },
       });
-      eyebrow.x = center;
-      place(eyebrow, eyebrow.height, 10);
+      eyebrow.x = left;
+      place(eyebrow, eyebrow.height, 8);
     }
     const title = message.title?.trim() ?? '';
     if (title.length > 0) {
-      const titleText = this.label(title, rich ? 38 : 28, GAME_FONTS.display, '700', textWidth);
-      titleText.x = center;
-      place(titleText, titleText.height, rich ? 6 : 14);
-      if (rich) {
-        const rule = new Graphics();
-        rule.roundRect(center - 28, 8, 56, 4, 2).fill({ color: TERRACOTTA });
-        place(rule, 12, 18);
-      }
+      const titleText = this.label(title, rich ? 36 : 28, GAME_FONTS.display, '700', textWidth);
+      titleText.x = left;
+      place(titleText, titleText.height, 12);
+      // Ledger rule: a full ink line with a thin red one under it.
+      const rule = new Graphics();
+      rule.rect(left, 0, textWidth, OUTLINE).fill({ color: COLOR.ink });
+      rule.rect(left, 5, textWidth, 1).fill({ color: ACCENT });
+      place(rule, 6, 18);
+    }
+    if (message.reward?.trim()) {
+      const reward = this.reward(message.reward.trim(), left);
+      place(reward, reward.height, 18);
     }
     if (message.text) {
-      const body = this.label(message.text, rich ? 20 : 22, GAME_FONTS.cozy, '600', textWidth);
-      body.x = center;
-      place(body, body.height, rich ? 22 : 22);
+      const body = this.label(message.text, rich ? 18 : 20, GAME_FONTS.cozy, '500', textWidth);
+      body.style.lineHeight = rich ? 26 : 28;
+      body.x = left;
+      place(body, body.height, 22);
     }
 
     const points = message.points ?? [];
     if (points.length > 0) {
       const list = new Container();
-      const badge = 30;
-      const rowGap = 14;
-      const listX = center - textWidth / 2;
+      const rowGap = 12;
       let rowY = 0;
       points.forEach((point, index) => {
-        const circle = new Graphics();
-        circle.circle(listX + badge / 2, rowY + badge / 2, badge / 2).fill({ color: SOFT });
         const number = new Text({
-          text: String(index + 1),
-          anchor: 0.5,
-          style: { fill: TERRACOTTA_TEXT, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 16 },
+          text: String(index + 1).padStart(2, '0'),
+          style: { fill: ACCENT_TEXT, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 15 },
         });
-        number.position.set(listX + badge / 2, rowY + badge / 2);
+        number.position.set(left, rowY + 2);
         const line = new Text({
           text: point,
           style: {
             fill: INK,
             fontFamily: GAME_FONTS.cozy,
-            fontWeight: '600',
-            fontSize: 18,
+            fontWeight: '500',
+            fontSize: 17,
             wordWrap: true,
-            wordWrapWidth: textWidth - badge - 16,
+            wordWrapWidth: textWidth - 40,
             lineHeight: 24,
           },
         });
-        line.position.set(listX + badge + 16, rowY + Math.max(0, (badge - Math.min(line.height, 24)) / 2));
-        list.addChild(circle, number, line);
-        rowY += Math.max(badge, line.height + (badge - 24) / 2) + rowGap;
+        line.position.set(left + 40, rowY);
+        list.addChild(number, line);
+        rowY += line.height + rowGap;
       });
-      place(list, rowY - rowGap, 24);
+      place(list, rowY - rowGap, 22);
     }
 
     if (message.warning?.trim()) {
-      const banner = new Container();
+      // A rubber stamp: red ink, double frame, a little crooked.
       const caption = new Text({
         text: message.warning.trim().toUpperCase(),
         anchor: 0.5,
         style: {
-          fill: '#fffaf5',
-          fontFamily: GAME_FONTS.display,
-          fontWeight: '700',
-          fontSize: 26,
-          letterSpacing: 2,
+          fill: CSS.accent,
+          fontFamily: GAME_FONTS.mono,
+          fontWeight: '600',
+          fontSize: 22,
+          letterSpacing: 3,
           align: 'center',
           wordWrap: true,
-          wordWrapWidth: textWidth - 32,
+          wordWrapWidth: textWidth - 48,
         },
       });
-      const bannerHeight = caption.height + 28;
-      const plate = new Graphics();
-      plate.roundRect(center - textWidth / 2, 0, textWidth, bannerHeight, 16).fill({ color: WARNING });
-      plate.roundRect(center - textWidth / 2 + 5, 5, textWidth - 10, bannerHeight - 10, 12)
-        .stroke({ color: 0xffffff, alpha: 0.35, width: 2 });
-      caption.position.set(center, bannerHeight / 2);
-      banner.addChild(plate, caption);
-      place(banner, bannerHeight, message.footer ? 16 : 24);
+      const stampWidth = Math.min(textWidth, caption.width + 48);
+      const stampHeight = caption.height + 24;
+      const stamp = new Container();
+      const frame = new Graphics();
+      frame.rect(-stampWidth / 2, -stampHeight / 2, stampWidth, stampHeight).stroke({ color: WARNING, width: 3 });
+      frame.rect(-stampWidth / 2 + 5, -stampHeight / 2 + 5, stampWidth - 10, stampHeight - 10).stroke({ color: WARNING, width: 1 });
+      stamp.addChild(frame, caption);
+      stamp.rotation = -0.035;
+      stamp.position.set(left + stampWidth / 2 + 4, stampHeight / 2);
+      const holder = new Container();
+      holder.addChild(stamp);
+      place(holder, stampHeight, message.footer ? 14 : 24);
     }
 
     if (message.footer?.trim()) {
       const footer = new Text({
         text: message.footer.trim(),
-        anchor: { x: 0.5, y: 0 },
-        style: { fill: MUTED, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 18, fontStyle: 'italic' },
+        style: {
+          fill: MUTED,
+          fontFamily: GAME_FONTS.display,
+          fontWeight: '600',
+          fontStyle: 'italic',
+          fontSize: 18,
+          wordWrap: true,
+          wordWrapWidth: textWidth,
+        },
       });
-      footer.x = center;
+      footer.x = left;
       place(footer, footer.height, 22);
     }
 
-    const buttonWidth = rich ? 220 : 148;
-    const buttonHeight = rich ? 54 : 48;
+    const buttonWidth = rich ? 200 : 140;
+    const buttonHeight = rich ? 50 : 46;
     const buttonOffset = cursor;
-    cursor += buttonHeight;
+    cursor += buttonHeight + SHADOW;
 
-    const padTop = rich ? 36 : 32;
-    const padBottom = rich ? 34 : 28;
+    const padTop = rich ? 32 : 28;
+    const padBottom = rich ? 30 : 26;
     const cardHeight = padTop + cursor + padBottom;
     const cardX = (this.side - cardWidth) / 2;
     const cardY = (this.side - cardHeight) / 2;
@@ -270,42 +281,62 @@ export class Popup {
     this.root.addChild(group);
 
     const card = new Graphics();
-    if (rich) {
-      card.roundRect(cardX, cardY + 8, cardWidth, cardHeight, 30).fill({ color: 0x000000, alpha: 0.18 });
-    }
-    card.roundRect(cardX, cardY, cardWidth, cardHeight, 30).fill({ color: CREAM }).stroke({ color: LINE, width: 2 });
+    drawCard(card, cardX, cardY, cardWidth, cardHeight, rich ? 8 : 6);
+    // Red margin line, as on ruled paper.
+    card.rect(cardX + pad - 14, cardY + OUTLINE, 1, cardHeight - OUTLINE * 2).fill({ color: ACCENT, alpha: 0.45 });
     group.addChild(card);
     content.y = cardY + padTop;
     group.addChild(content);
 
-    const buttonX = center - buttonWidth / 2;
+    // The button sits bottom right, where a form's main action goes.
+    const buttonX = cardX + cardWidth - pad - buttonWidth;
     const buttonY = cardY + padTop + buttonOffset;
     const button = new Graphics();
-    button.roundRect(buttonX, buttonY, buttonWidth, buttonHeight, buttonHeight / 2).fill({
-      color: this.hover ? TERRACOTTA_HOT : TERRACOTTA,
-    });
+    drawActionButton(button, buttonX, buttonY, buttonWidth, buttonHeight, RADIUS, this.hover);
     const caption = new Text({
       text: message.confirm?.trim() || 'OK',
       anchor: 0.5,
       style: {
-        fill: '#fffaf5',
+        fill: CSS.ink,
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '700',
-        fontSize: rich ? 21 : 20,
+        fontSize: rich ? 19 : 18,
       },
     });
-    caption.position.set(center, buttonY + buttonHeight / 2);
+    const sink = this.hover ? SHADOW - 1 : 0;
+    caption.position.set(buttonX + buttonWidth / 2 + sink, buttonY + buttonHeight / 2 + sink);
     group.addChild(button, caption);
     const middle = this.side / 2;
     this.button = {
       x: center + (buttonX - center) * scale,
       y: middle + (buttonY - middle) * scale,
-      width: buttonWidth * scale,
-      height: buttonHeight * scale,
+      width: (buttonWidth + SHADOW) * scale,
+      height: (buttonHeight + SHADOW) * scale,
     };
   }
 
-  private label(text: string, size: number, family: string, weight: '600' | '700', width: number): Text {
+  /** A gain, such as "+10 coins": big typewriter number in red pen, then the word. Not a button. */
+  private reward(text: string, left: number): Container {
+    const match = text.match(/^(\S+)\s+(.+)$/);
+    const amount = new Text({
+      text: match ? match[1] : text,
+      style: { fill: ACCENT_TEXT, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 44 },
+    });
+    const holder = new Container();
+    amount.position.set(left, 0);
+    holder.addChild(amount);
+    if (match) {
+      const word = new Text({
+        text: match[2],
+        style: { fill: INK, fontFamily: GAME_FONTS.display, fontWeight: '600', fontStyle: 'italic', fontSize: 24 },
+      });
+      word.position.set(left + amount.width + 12, amount.height - word.height - 6);
+      holder.addChild(word);
+    }
+    return holder;
+  }
+
+  private label(text: string, size: number, family: string, weight: '500' | '600' | '700', width: number): Text {
     const label = new Text({
       text,
       style: {
@@ -313,12 +344,10 @@ export class Popup {
         fontFamily: family,
         fontWeight: weight,
         fontSize: size,
-        align: 'center',
         wordWrap: true,
         wordWrapWidth: width,
       },
     });
-    label.anchor.set(0.5, 0);
     return label;
   }
 }

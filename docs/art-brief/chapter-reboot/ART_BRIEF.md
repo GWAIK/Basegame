@@ -20,6 +20,10 @@ The game looks like a cosy Pomodoro app with a companion, Iris, studying at her 
 
 ---
 
+## Color rule: yellow means clickable
+
+Across the whole game, highlighter yellow (`#FFE14D`) is reserved for things the player can click: buttons, side arrows, lock wheels, the tappable clock. In the art, keep yellow off anything that is not interactive, and give a touch of yellow (a highlight, a rim of light) to an object the player is meant to click, such as the jewelry box. Iris's own colors (her name, her gauge) are coral (`#F4A27C`), not yellow.
+
 ## 1. `iris-glass.webp` (day). Mock-up: `iris-glass.svg`
 
 **When:** session 4. Iris remembers the player for the first time, stands up and comes up to the screen.

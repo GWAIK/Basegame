@@ -1,6 +1,7 @@
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { AssetLoader } from '../assets/AssetLoader';
 import type { ContentLibrary } from '../content/ContentLibrary';
+import { COLOR } from '../theme/palette';
 
 const BOB_MS = 1100;
 /** Screen pixels. Outward when the wave is positive: left goes left, right goes right. */
@@ -112,6 +113,8 @@ function makeArrow(texture: Texture, label: string): Sprite {
   sprite.anchor.set(0.5);
   sprite.texture.source.scaleMode = 'nearest';
   sprite.roundPixels = true;
+  // The art is white. Yellow is the game's "you can click this".
+  sprite.tint = COLOR.action;
   return sprite;
 }
 

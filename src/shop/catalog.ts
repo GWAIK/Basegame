@@ -16,6 +16,13 @@ export interface ShopItem {
   /** Only sold while this chapter is the current one. Leave it out to sell it everywhere. */
   chapter?: string;
   /**
+   * Hidden until this many focus days of its chapter are done, so the story asks for it first.
+   * Needs chapter.
+   */
+  afterDays?: number;
+  /** Hidden until this other item is bought. */
+  afterItem?: string;
+  /**
    * Popup after buying it. The shop closes first, so the player reads it on the menu.
    * Leave it out to stay in the shop.
    */
@@ -43,6 +50,7 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     chapter: 'chapter-reboot',
     name: 'Memory+',
     price: 30,
+    afterDays: 3,
     blurb: 'Your companion remembers every session you share.',
     boughtMessage: 'Memory+ is on. Iris will remember every session you share.',
   },
@@ -52,6 +60,8 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     chapter: 'chapter-reboot',
     name: 'Night mode',
     price: 10,
+    afterDays: 4,
+    afterItem: MEMORY_PLUS_ID,
     blurb: 'Focus after dark. The house is quieter at night.',
     boughtMessage: 'Night mode is on. Your next session starts after dark.',
   },

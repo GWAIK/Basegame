@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { COLOR, CSS, drawActionButton, OUTLINE, RADIUS, SHADOW } from '../theme/palette';
 
 type Control = 'minus' | 'plus' | 'ok';
 
@@ -183,7 +184,7 @@ export class FocusGate {
         text: this.hint,
         anchor: 0.5,
         style: {
-          fill: '#d97757',
+          fill: CSS.speaker,
           fontFamily: GAME_FONTS.cozy,
           fontWeight: '600',
           fontSize: 16,
@@ -196,31 +197,34 @@ export class FocusGate {
     const okY = center + 118;
     const ok = new Graphics();
     const hot = this.hover === 'ok';
-    ok.roundRect(center - 90, okY, 180, 56, 28).fill({ color: hot ? 0xc86646 : 0xd97757 });
+    drawActionButton(ok, center - 90, okY, 180, 56, 28, hot);
     const okLabel = new Text({
       text: 'OK',
       anchor: 0.5,
       style: {
-        fill: '#fffaf5',
+        fill: CSS.ink,
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '700',
         fontSize: 22,
         letterSpacing: 1,
       },
     });
-    okLabel.position.set(center, okY + 28);
+    const sink = hot ? SHADOW - 1 : 0;
+    okLabel.position.set(center + sink, okY + 28 + sink);
     this.controls.addChild(ok, okLabel);
   }
 
   private stepper(x: number, y: number, kind: 'minus' | 'plus', hot: boolean): Graphics {
     const mark = new Graphics();
-    mark.circle(x, y, 28).fill({ color: hot ? 0x1c1c1c : 0x000000 }).stroke({
-      color: hot ? 0xf4f1ea : 0x6e6560,
-      width: 2,
+    // On the dark screen a secondary clickable is a yellow outlined key, filled under the pointer.
+    mark.roundRect(x - 28, y - 28, 56, 56, RADIUS).fill({ color: hot ? COLOR.action : 0x000000 }).stroke({
+      color: COLOR.action,
+      width: OUTLINE,
     });
-    mark.moveTo(x - 10, y).lineTo(x + 10, y).stroke({ color: '#f4f1ea', width: 2, cap: 'round' });
+    const sign = hot ? CSS.ink : CSS.action;
+    mark.moveTo(x - 10, y).lineTo(x + 10, y).stroke({ color: sign, width: 2, cap: 'square' });
     if (kind === 'plus') {
-      mark.moveTo(x, y - 10).lineTo(x, y + 10).stroke({ color: '#f4f1ea', width: 2, cap: 'round' });
+      mark.moveTo(x, y - 10).lineTo(x, y + 10).stroke({ color: sign, width: 2, cap: 'square' });
     }
     return mark;
   }

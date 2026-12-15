@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { COLOR, CSS, drawActionButton, drawActionOutline, drawCard, drawDangerButton, OUTLINE, RADIUS, SHADOW } from '../theme/palette';
 
 /** How a value reads: plain, faded, wrong, or fine. */
 export type AppTone = 'normal' | 'muted' | 'alert' | 'good';
@@ -43,16 +44,12 @@ interface Hit {
 
 /** Everything is laid out for a 720 px frame and scaled to the real one. */
 const BASE = 720;
-const INK = '#4a372d';
-const SOFT_INK = '#6b5446';
-const MUTED = '#a89280';
-const ALERT = '#c8433a';
-const GOOD = '#4f8a5b';
-const CREAM = 0xfffbf7;
-const PAPER = 0xf7efe6;
-const LINE = 0xe6d6c5;
-const TERRACOTTA = 0xd97757;
-const TERRACOTTA_HOT = 0xc86646;
+const INK = CSS.ink;
+const SOFT_INK = CSS.inkSoft;
+const MUTED = CSS.muted;
+const ALERT = CSS.danger;
+const GOOD = CSS.good;
+const LINE = COLOR.line;
 const PIN_LENGTH = 4;
 
 /**
@@ -322,15 +319,14 @@ export class AppPanel {
     this.root.addChild(layer);
 
     const dim = new Graphics();
-    dim.rect(0, 0, view, view).fill({ color: 0x000000, alpha: 0.4 });
+    dim.rect(0, 0, view, view).fill({ color: COLOR.night, alpha: 0.5 });
     layer.addChild(dim);
 
     const margin = Math.max(24, view * 0.06);
     const width = view - margin * 2;
     const offset = this.shake > 0 ? Math.sin(this.shake / 22) * 8 * (this.shake / 380) : 0;
     const panel = new Graphics();
-    panel.roundRect(margin + offset, margin + 8, width, view - margin * 2, 30).fill({ color: 0x000000, alpha: 0.2 });
-    panel.roundRect(margin + offset, margin, width, view - margin * 2, 30).fill({ color: CREAM }).stroke({ color: LINE, width: 2 });
+    drawCard(panel, margin + offset, margin, width - 6, view - margin * 2 - 6, 6);
     layer.addChild(panel);
 
     const left = margin + 26 + offset;
@@ -343,14 +339,15 @@ export class AppPanel {
     }
     const title = new Text({
       text: page.title,
-      style: { fill: INK, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 30 },
+      style: { fill: INK, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 32 },
     });
     title.position.set(titleX, headerY + 2);
     layer.addChild(title);
     this.addRoundButton(layer, 'close', right - 44, headerY, 'close');
 
     const rule = new Graphics();
-    rule.rect(left, headerY + 60, right - left, 2).fill({ color: LINE });
+    rule.rect(left, headerY + 60, right - left, OUTLINE).fill({ color: COLOR.ink });
+    rule.rect(left, headerY + 65, right - left, 1).fill({ color: COLOR.accent });
     layer.addChild(rule);
 
     this.listTop = headerY + 74;
@@ -378,7 +375,7 @@ export class AppPanel {
       const thumb = Math.max(40, track * (this.listHeight / (cursor || 1)));
       const thumbY = this.listTop + (track - thumb) * (this.scroll / this.maxScroll);
       const bar = new Graphics();
-      bar.roundRect(right + 10, thumbY, 5, thumb, 3).fill({ color: LINE });
+      bar.rect(right + 10, thumbY, 3, thumb).fill({ color: COLOR.ink });
       layer.addChild(bar);
     }
   }
@@ -387,7 +384,7 @@ export class AppPanel {
     if (row.kind === 'section') {
       const text = new Text({
         text: row.text.toUpperCase(),
-        style: { fill: MUTED, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 12, letterSpacing: 2 },
+        style: { fill: CSS.accent, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 12, letterSpacing: 2.5 },
       });
       text.position.set(x + 4, y + (index === 0 ? 2 : 16));
       content.addChild(text);
@@ -411,6 +408,12 @@ export class AppPanel {
       text.position.set(x + 4, y + 8);
       content.addChild(text);
       if (row.action) {
+        // A line you can tap wears the clickable yellow: a pale plate and an amber bar.
+        const hot = this.hover === `row:${index}`;
+        const plate = new Graphics();
+        // Highlighter over the words, the way you would mark a line in a notebook.
+        plate.rect(x - 2, y + 4, Math.min(width + 4, text.width + 12), text.height + 8).fill({ color: hot ? COLOR.action : COLOR.actionSoft });
+        content.addChildAt(plate, content.getChildIndex(text));
         this.addListHit(`row:${index}`, x, y, width, text.height + 16);
       }
       return y + text.height + 18;
@@ -437,10 +440,10 @@ export class AppPanel {
       text.position.set(x + 118, y + 10);
       const height = Math.max(40, text.height + 20);
       const line = new Graphics();
-      line.rect(x, y + height - 1, width, 1).fill({ color: 0xf1e6da });
+      line.rect(x, y + height - 1, width, 1).fill({ color: COLOR.lineSoft });
       if (row.tone === 'alert') {
         const mark = new Graphics();
-        mark.roundRect(x + 104, y + 12, 4, height - 24, 2).fill({ color: 0xc8433a });
+        mark.roundRect(x + 104, y + 12, 4, height - 24, 2).fill({ color: COLOR.danger });
         content.addChild(mark);
       }
       content.addChild(line, time, text);
@@ -451,14 +454,19 @@ export class AppPanel {
       const id = `row:${index}`;
       const hot = this.hover === id;
       const button = new Graphics();
-      const color = row.danger ? (hot ? 0xa8322a : 0xc8433a) : (hot ? TERRACOTTA_HOT : TERRACOTTA);
-      button.roundRect(x, y + 10, width, 50, 25).fill({ color });
+      if (row.danger) {
+        // Destructive stays red, the one exception to yellow: it warns before it invites.
+        drawDangerButton(button, x, y + 10, width - 3, 50, hot);
+      } else {
+        drawActionButton(button, x, y + 10, width - 3, 50, RADIUS, hot);
+      }
       const label = new Text({
         text: row.label,
         anchor: 0.5,
-        style: { fill: '#fffaf5', fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 18 },
+        style: { fill: row.danger ? CSS.white : CSS.ink, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 18 },
       });
-      label.position.set(x + width / 2, y + 35);
+      const sink = hot ? SHADOW - 1 : 0;
+      label.position.set(x + (width - 3) / 2 + sink, y + 35 + sink);
       content.addChild(button, label);
       this.addListHit(id, x, y + 10, width, 50);
       return y + 70;
@@ -469,19 +477,20 @@ export class AppPanel {
     const hot = isLink && this.hover === id;
     const height = 54;
     const plate = new Graphics();
-    plate.roundRect(x, y + 3, width, height - 6, 14).fill({ color: hot ? PAPER : CREAM }).stroke({
-      color: hot ? TERRACOTTA : LINE,
-      width: 1.5,
-    });
+    // A ledger line, not a box. A link turns pale yellow under the pointer.
+    if (hot) {
+      plate.rect(x, y, width, height).fill({ color: COLOR.actionSoft });
+    }
+    plate.rect(x, y + height - 1, width, 1).fill({ color: LINE });
     const label = new Text({
       text: row.label,
       style: { fill: INK, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 16 },
     });
     label.anchor.set(0, 0.5);
-    label.position.set(x + 16, y + height / 2);
+    label.position.set(x + 4, y + height / 2);
     content.addChild(plate, label);
     const valueText = row.kind === 'info' ? row.value : (row.value ?? '');
-    const valueRight = isLink ? x + width - 36 : x + width - 16;
+    const valueRight = isLink ? x + width - 44 : x + width - 4;
     if (valueText) {
       const value = new Text({
         text: valueText,
@@ -497,14 +506,19 @@ export class AppPanel {
       content.addChild(value);
     }
     if (isLink) {
+      // A small yellow tab with an arrow: this line opens something.
       const chevron = new Graphics();
-      const cx = x + width - 22;
-      const cy = y + height / 2;
+      const box = 24;
+      const bx = x + width - box - 6;
+      const by = y + (height - box) / 2 - 1;
+      drawActionOutline(chevron, bx, by, box, box, hot);
+      const cx = bx + box / 2;
+      const cy = by + box / 2;
       chevron
-        .moveTo(cx - 4, cy - 7)
+        .moveTo(cx - 3, cy - 6)
         .lineTo(cx + 3, cy)
-        .lineTo(cx - 4, cy + 7)
-        .stroke({ color: hot ? TERRACOTTA : 0xb9a594, width: 2.5, cap: 'round', join: 'round' });
+        .lineTo(cx - 3, cy + 6)
+        .stroke({ color: COLOR.ink, width: 2, cap: 'square', join: 'miter' });
       content.addChild(chevron);
       this.addListHit(id, x, y + 3, width, height - 6);
     }
@@ -546,9 +560,9 @@ export class AppPanel {
     for (let index = 0; index < PIN_LENGTH; index += 1) {
       const dx = center + (index - (PIN_LENGTH - 1) / 2) * 34;
       if (index < this.pin.length) {
-        dots.circle(dx, dotsY, 9).fill({ color: TERRACOTTA });
+        dots.circle(dx, dotsY, 9).fill({ color: COLOR.accent });
       } else {
-        dots.circle(dx, dotsY, 9).stroke({ color: 0xc9b6a6, width: 2 });
+        dots.circle(dx, dotsY, 9).stroke({ color: COLOR.ink, width: 2 });
       }
     }
     layer.addChild(dots);
@@ -577,14 +591,11 @@ export class AppPanel {
       const id = `key:${key}`;
       const hot = this.hover === id;
       const button = new Graphics();
-      button.circle(kx + size / 2, ky + size / 2, size / 2).fill({ color: hot ? 0xefe3d5 : PAPER }).stroke({
-        color: hot ? TERRACOTTA : LINE,
-        width: 1.5,
-      });
+      drawActionOutline(button, kx, ky, size, size, hot);
       const label = new Text({
         text: key === 'del' ? '⌫' : key,
         anchor: 0.5,
-        style: { fill: INK, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: key === 'del' ? 20 : 24 },
+        style: { fill: INK, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: key === 'del' ? 20 : 24 },
       });
       label.position.set(kx + size / 2, ky + size / 2);
       layer.addChild(button, label);
@@ -596,13 +607,10 @@ export class AppPanel {
     const size = 44;
     const hot = this.hover === id;
     const button = new Graphics();
-    button.roundRect(x, y, size, size, 22).fill({ color: hot ? 0xefe3d5 : PAPER }).stroke({
-      color: hot ? TERRACOTTA : LINE,
-      width: 2,
-    });
+    drawActionOutline(button, x, y, size, size, hot);
     const cx = x + size / 2;
     const cy = y + size / 2;
-    const stroke = { color: 0x4a372d, width: 2.5, cap: 'round', join: 'round' } as const;
+    const stroke = { color: CSS.ink, width: 2.5, cap: 'square', join: 'miter' } as const;
     if (icon === 'close') {
       button.moveTo(cx - 7, cy - 7).lineTo(cx + 7, cy + 7).moveTo(cx + 7, cy - 7).lineTo(cx - 7, cy + 7).stroke(stroke);
     } else {

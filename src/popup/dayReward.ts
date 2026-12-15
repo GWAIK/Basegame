@@ -5,8 +5,10 @@ export const DAY_COINS = 10;
 
 export function dayCompleteMessage(unlockedShop = true): PopupMessage {
   return {
+    title: 'Day complete',
+    reward: `+${DAY_COINS} coins`,
     text: unlockedShop
-      ? `You got ${DAY_COINS} coins. The shop is now available.`
-      : `You got ${DAY_COINS} coins.`,
+      ? 'The shop is now open! Spend your coins there on items that change your days. Some of them unlock new places.'
+      : '',
   };
 }

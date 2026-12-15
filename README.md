@@ -331,7 +331,7 @@ Iris is a student who sat down for one session on Oct 31, 2019 and never got up.
 | 5 | Needs Night mode. Side arrows: study ↔ her bedroom. Jewelry box lock `0417` (her birthday, Settings → Iris). Give her the watch. | `session5.ts` |
 | 6 | With the watch she freezes the clock; her grip is the timer. Tap the version 7 times → Developer options → Release Iris. Grip runs out: she is restored and the session repeats. | `session6.ts` |
 
-Coins: 10 per session. Memory+ (30) only shows up in the shop after session 3, Night mode (10) only after session 4 and once Memory+ is owned (`afterDays` / `afterItem` in `catalog.ts`).
+Coins: 10 per session. The shop stays closed until session 3, when Iris asks the player to buy Memory+ (`"shopByStory": true` in `chapter.json`, unlocked in `session3.ts`). Memory+ (30) shows up after session 3, Night mode (10) after session 4 once Memory+ is owned (`afterDays` / `afterItem` in `catalog.ts`).
 
 The scripts live in `src/levels/chapter-reboot/`, the dialogue in `story/reboot.ink` (knots `rb_*`, written by hand). The menu script (`menu.ts`) leaves a note from Iris between sessions and drops her name from the title after the release.
 

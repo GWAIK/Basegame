@@ -39,10 +39,34 @@ export const session5: LevelScriptFactory = (ctx) => {
   let phase: Phase = 'intro';
   let inBedroom = false;
   let found = ctx.state.flag(KEY.watch);
+  /** What the desk side of the house shows right now: her, holding the clock. */
+  let desk: string = ART.glassNight;
 
-  const hold = new WeakHold(ctx, HOLD_FLOOR, HOLD_STEP_MS, () => {
-    ctx.say('I’m holding it. I can’t for much longer. The box. Please.');
-  });
+  const hold = new WeakHold(
+    ctx,
+    HOLD_FLOOR,
+    HOLD_STEP_MS,
+    () => {
+      ctx.say('I’m holding it. I can’t for much longer. The box. Please.');
+    },
+    () => void strain(),
+  );
+
+  /** Her grip slips: she is at the end of her strength. */
+  const strain = async () => {
+    if (phase !== 'search') {
+      return;
+    }
+    desk = ART.powerNight[1];
+    ctx.playSound(SOUND.glitch, 0.35);
+    ctx.shake(12, 420);
+    if (!inBedroom && !ctx.lookTransition.busy) {
+      await ctx.scene?.replaceBackground(desk, 'cover');
+    }
+    if (phase === 'search') {
+      ctx.say('It’s slipping… I can’t hold on. Please hurry.', 4200);
+    }
+  };
 
   const openSettings = async () => {
     if (ctx.appPage) {
@@ -64,7 +88,7 @@ export const session5: LevelScriptFactory = (ctx) => {
     if (!scene || ctx.lookTransition.busy) {
       return;
     }
-    const next = inBedroom ? ART.glassNight : ART.bedroom;
+    const next = inBedroom ? desk : ART.bedroom;
     await ctx.lookTransition.play(direction, scene, async () => {
       await scene.replaceBackground(next, 'cover');
       inBedroom = !inBedroom;
@@ -139,6 +163,14 @@ export const session5: LevelScriptFactory = (ctx) => {
       void give();
       return;
     }
+    // She pushes on the clock.
+    ctx.playSound(SOUND.glitch, 0.3);
+    ctx.shake(10, 360);
+    desk = ART.powerNight[0];
+    await ctx.fx.fadeBlack(0.85, 120);
+    await ctx.scene?.replaceBackground(desk, 'cover');
+    await ctx.fx.fadeBlack(0, 260);
+    ctx.say('There. I’m holding it. Go.', 3600);
     phase = 'search';
     ctx.timer.setColor(CLOCK_HINT);
     hold.start();
@@ -147,7 +179,7 @@ export const session5: LevelScriptFactory = (ctx) => {
 
   return {
     start() {
-      void ctx.preload([ART.glassNight, ART.bedroom, ART.watchNight]);
+      void ctx.preload([ART.glassNight, ...ART.powerNight, ART.bedroom, ART.watchNight]);
       void begin();
     },
 

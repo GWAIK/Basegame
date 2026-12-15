@@ -13,7 +13,8 @@ const READ_MS = 9000;
 
 /**
  * Session 4. Memory+ is on, and Iris remembers the player.
- * She stands up, comes to the glass and holds the clock back with her own strength.
+ * She stands up, comes to the glass and begs for help (day-approach), then holds the clock back
+ * with her own strength (day-power1) until her grip slips (day-power2).
  * Tapping the clock opens the settings. Diagnostics, behind a PIN (Oct 31, at the bottom of the history),
  * names what she is and the one thing of hers still on file: Grandma's watch, in her room, at night.
  * The app notices, and the clock runs out at full speed.
@@ -24,9 +25,28 @@ export const session4: LevelScriptFactory = (ctx) => {
   let nudges = 0;
   const seen = new Set<string>();
 
-  const hold = new WeakHold(ctx, HOLD_FLOOR, HOLD_STEP_MS, () => {
-    ctx.say('I can’t hold it much longer. Please hurry.');
-  });
+  const hold = new WeakHold(
+    ctx,
+    HOLD_FLOOR,
+    HOLD_STEP_MS,
+    () => {
+      ctx.say('I can’t hold it much longer. Please hurry.');
+    },
+    () => void strain(),
+  );
+
+  /** Her grip slips: she is at the end of her strength. */
+  const strain = async () => {
+    if (phase !== 'search') {
+      return;
+    }
+    ctx.playSound(SOUND.glitch, 0.35);
+    ctx.shake(12, 420);
+    await ctx.scene?.replaceBackground(ART.power[1], 'cover');
+    if (phase === 'search') {
+      ctx.say('It’s slipping. I can’t… Please. Hurry.', 4200);
+    }
+  };
 
   const remind = () => {
     if (phase !== 'search' || !ctx.isHere() || ctx.appPage) {
@@ -118,25 +138,35 @@ export const session4: LevelScriptFactory = (ctx) => {
     if (!ctx.isHere()) {
       return;
     }
-    // She gets up and comes to the glass.
-    ctx.playAmbience(SOUND.riseup, 0.55, 4);
+    // She gets up and comes to the glass, and begs.
     await ctx.fx.fadeBlack(1, 350);
     await ctx.scene?.replaceBackground(ART.glass, 'cover');
-    ctx.shake(10, 300);
     await ctx.fx.fadeBlack(0, 450);
-    await ctx.playDialogue('rb_s4_glass');
+    await ctx.playDialogue('rb_s4_plea');
+    if (!ctx.isHere()) {
+      return;
+    }
+    // She pushes on the clock.
+    ctx.playAmbience(SOUND.riseup, 0.55, 4);
+    ctx.playSound(SOUND.glitch, 0.3);
+    ctx.shake(10, 360);
+    await ctx.fx.fadeBlack(0.85, 120);
+    await ctx.scene?.replaceBackground(ART.power[0], 'cover');
+    await ctx.fx.fadeBlack(0, 260);
+    ctx.timer.setColor(CLOCK_HINT);
+    await beats.sleep(600);
+    await ctx.playDialogue('rb_s4_power');
     if (!ctx.isHere()) {
       return;
     }
     phase = 'search';
-    ctx.timer.setColor(CLOCK_HINT);
     hold.start();
     beats.after(10000, remind);
   };
 
   return {
     start() {
-      void ctx.preload([ART.look, ART.glass, ART.study]);
+      void ctx.preload([ART.look, ART.glass, ...ART.power, ART.study]);
       void begin();
     },
 

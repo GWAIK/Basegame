@@ -17,6 +17,7 @@ import { PauseMenu } from '../pause/PauseMenu';
 import { StageScene } from '../scenes/StageScene';
 import { FocusScreen } from '../focus/FocusScreen';
 import { dayCompleteMessage, DAY_COINS } from '../popup/dayReward';
+import { PermissionPrompt } from '../popup/PermissionPrompt';
 import { Popup } from '../popup/Popup';
 import { Progression } from '../progression/Progression';
 import { shopItem } from '../shop/catalog';
@@ -49,6 +50,15 @@ import type { Scene } from './Scene';
  *     ui     <- dialogue and HUD, fixed on screen
  *   pause  <- resume, settings, main menu
  */
+
+/** "allowed" or "denied" once the player has answered the camera alert. */
+const CAMERA_KEY = 'permission.camera';
+const CAMERA_REQUEST = {
+  title: '“Focus Together” Would Like to Access the Camera',
+  message: 'Your companion <g>uses the camera to see</g> when you’re at your desk, so you can focus together.',
+  refuseDeny: true,
+} as const;
+
 export class Game {
   readonly events = new EventBus<GameEvents>();
   readonly assets = new AssetLoader();
@@ -75,6 +85,7 @@ export class Game {
   /** Notifications from the app, or from Iris, sliding down from the top. */
   private readonly toast = new Toast();
   private readonly subtitle = new Subtitle();
+  private readonly permission = new PermissionPrompt();
   /** Restores, words on the glass, cuts to black. Drawn over the scene for level scripts. */
   private readonly screenFx = new ScreenFx();
   /** The settings app a level script can open over the scene. */
@@ -164,6 +175,7 @@ export class Game {
       this.chapterCard.root,
       this.subtitle.root,
       this.popup.root,
+      this.permission.root,
       this.toast.root,
     );
     if (loading) {
@@ -215,6 +227,8 @@ export class Game {
         this.chapterCard.update(ticker.deltaMS);
         this.toast.update(ticker.deltaMS);
         this.subtitle.update(ticker.deltaMS);
+        this.popup.update(ticker.deltaMS);
+        this.permission.update(ticker.deltaMS);
         this.screenFx.update(ticker.deltaMS);
         this.appPanel.tick(ticker.deltaMS);
         this.lockScreen.update(ticker.deltaMS);
@@ -572,6 +586,7 @@ export class Game {
     this.popup.resize(side);
     this.toast.resize(side);
     this.subtitle.resize(side);
+    this.permission.resize(side);
     this.screenFx.resize(side);
     this.appPanel.resize(side);
     this.loading?.resize(side);
@@ -629,6 +644,10 @@ export class Game {
         canvas.style.cursor = this.cursorNormal;
         return;
       }
+      if (this.permission.isOpen) {
+        canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.permission.hoverAt(point.x, point.y) ? 'pointer' : '');
+        return;
+      }
       if (this.popup.isOpen) {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.popup.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
@@ -675,6 +694,12 @@ export class Game {
       }
       if (this.dialogue.isActive) {
         this.dialogue.advance(point.x, point.y);
+        return;
+      }
+      if (this.permission.isOpen) {
+        if (this.inScreen(point)) {
+          this.permission.pointerDown(point.x, point.y);
+        }
         return;
       }
       if (this.popup.isOpen) {
@@ -726,6 +751,7 @@ export class Game {
         this.paused
         || this.dialogue.isActive
         || this.popup.isOpen
+        || this.permission.isOpen
         || this.appPanel.isOpen
         || this.shop.isOpen
         || this.focusScreen.isOpen
@@ -764,6 +790,12 @@ export class Game {
         if (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape') {
           event.preventDefault();
           this.chapterCard.skip();
+        }
+        return;
+      }
+      if (this.permission.isOpen) {
+        if (this.permission.keyDown(event.code)) {
+          event.preventDefault();
         }
         return;
       }
@@ -1079,12 +1111,20 @@ export class Game {
   private async runFocus(): Promise<void> {
     const plan = this.progression.nextFocus();
     if (plan.kind === 'blocked') {
-      await this.popup.show({ text: plan.message });
+      await this.popup.show({ text: plan.message, glitch: plan.glitch });
       return;
     }
     if (plan.kind === 'none') {
       console.warn('Start Focus has no level to open. Check content/chapters');
       return;
+    }
+    // Asked once, as a phone does, and never before the first session: on day one the app
+    // is still just a timer. Either answer lets the session start; the story can read it later.
+    const firstId = plan.chapter.levels[0]?.levelId;
+    const isFirstLevel = firstId === plan.level.id || firstId === plan.level.localId;
+    if (!isFirstLevel && !this.state.text(CAMERA_KEY)) {
+      const answer = await this.permission.ask(CAMERA_REQUEST);
+      this.state.set(CAMERA_KEY, answer === 'allow' ? 'allowed' : 'denied');
     }
     const { chapter, level } = plan;
     const token = ++this.focusToken;

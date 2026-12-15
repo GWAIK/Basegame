@@ -6,21 +6,30 @@ import { DAY_COINS } from '../../popup/dayReward';
 
 /**
  * Shared pieces of the "Reboot" chapter.
- * The art in content/chapters/chapter-reboot/art is temporary: swap the files, keep the names.
+ * art/scenes holds the final Iris scenes (3300x5000 sources in Assets/Iris Scenes, shipped at 1650x2500).
+ * The rest of art/ is still temporary: swap the files, keep the names.
  */
+const SCENES = '/chapters/chapter-reboot/art/scenes';
+
 export const ART = {
-  study: '/shared/backgrounds/day-study.webp',
-  look: '/chapters/chapter-reboot/art/iris-look.webp',
+  /** Iris at her desk, focused. */
+  study: `${SCENES}/day-neutral.webp`,
+  /** Iris has noticed the player. */
+  look: `${SCENES}/day-look.webp`,
+  lookNight: `${SCENES}/night-look.webp`,
+  /** Iris holding the clock with her power, two frames. Not used yet. */
+  power: [`${SCENES}/day-power1.webp`, `${SCENES}/day-power2.webp`],
+  powerNight: [`${SCENES}/night-power1.webp`, `${SCENES}/night-power2.webp`],
   /** Close-up of the note on her palm. Square, fit cover. */
   hand: '/chapters/chapter-reboot/art/iris-hand.webp',
-  /** She stood up and is pressed against the glass. Square, fit cover. */
-  glass: '/chapters/chapter-reboot/art/iris-glass.webp',
-  glassNight: '/chapters/chapter-reboot/art/iris-glass-night.webp',
+  /** She stood up and reaches for the screen, begging for help. */
+  glass: `${SCENES}/day-approach.webp`,
+  glassNight: `${SCENES}/night-approach.webp`,
   /** At the glass, holding Grandma's watch up. Square, fit cover. */
   watchNight: '/chapters/chapter-reboot/art/iris-watch-night.webp',
   /** Her bedroom, with the jewelry box on the dresser. Square, fit cover. */
   bedroom: '/chapters/chapter-reboot/art/bedroom-night.webp',
-  nightStudy: '/chapters/chapter-reboot/art/night-study.webp',
+  nightStudy: `${SCENES}/night-neutral.webp`,
   nightEmpty: '/chapters/chapter-reboot/art/night-empty.webp',
 } as const;
 
@@ -69,6 +78,9 @@ export function clockRunsOut(ctx: LevelContext): void {
   ctx.timer.drainToZero(TIMER_DRAIN_COLOR, TIMER_DRAIN_STEP_MS);
 }
 
+/** Grip fraction under which Iris visibly struggles. */
+const STRAIN_AT = 0.4;
+
 /**
  * Iris holding the clock with nothing but herself: it ticks slowly,
  * the gauge follows the seconds, and at floor she pins it and begs until the player is done.
@@ -78,18 +90,24 @@ export class WeakHold {
   private from = 60;
   private active = false;
   private pinned = false;
+  private strained = false;
 
+  /**
+   * onStrain runs once, when her grip falls under STRAIN_AT: the moment to show her struggling.
+   */
   constructor(
     private readonly ctx: LevelContext,
     private readonly floor: number,
     private readonly stepMS: number,
     private readonly onPinned: () => void,
+    private readonly onStrain?: () => void,
   ) {}
 
   start(): void {
     this.from = Math.max(this.floor + 1, this.ctx.timer.seconds);
     this.active = true;
     this.pinned = false;
+    this.strained = false;
     this.ctx.timer.setStep(this.stepMS);
     this.ctx.timer.resume();
     this.ctx.fx.setHold(1, HOLD_LABEL);
@@ -107,7 +125,12 @@ export class WeakHold {
     if (!this.active) {
       return;
     }
-    this.ctx.fx.setHold(Math.max(0.04, (remaining - this.floor) / (this.from - this.floor)));
+    const left = Math.max(0.04, (remaining - this.floor) / (this.from - this.floor));
+    this.ctx.fx.setHold(left);
+    if (!this.strained && left <= STRAIN_AT) {
+      this.strained = true;
+      this.onStrain?.();
+    }
     if (!this.pinned && remaining <= this.floor) {
       this.pinned = true;
       this.ctx.timer.freezeAt(this.floor);

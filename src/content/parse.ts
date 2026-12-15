@@ -35,9 +35,9 @@ export class ContentProblems {
 type Json = Record<string, unknown>;
 
 const LEVEL_KEYS = ['$schema', 'name', 'startScene', 'timer', 'scenes', 'ambience', 'locks'];
-const CHAPTER_KEYS = ['$schema', 'name', 'intro', 'titleCard', 'levels'];
+const CHAPTER_KEYS = ['$schema', 'name', 'intro', 'titleCard', 'shopByStory', 'levels'];
 const CHAPTER_LEVEL_KEYS = ['id', 'gates'];
-const GATE_KEYS = ['requires', 'message'];
+const GATE_KEYS = ['requires', 'message', 'glitch'];
 const TIMERS: readonly TimerKind[] = ['countdown', 'racing', 'none'];
 const COMPARE_OPS: readonly CompareOp[] = ['==', '!=', '>', '>=', '<', '<='];
 const SCENE_KEYS = [
@@ -532,6 +532,7 @@ export function parseChapter(
     name: optionalString(raw, 'name', file, problems) ?? '',
     intro: optionalString(raw, 'intro', file, problems),
     titleCard: raw.titleCard !== false,
+    shopByStory: raw.shopByStory === true,
     file,
     levels,
   };
@@ -558,7 +559,7 @@ function parseGates(raw: unknown, where: string, problems: ContentProblems): Cha
       problems.add(gateWhere, '"requires" needs at least one test');
       return;
     }
-    gates.push({ requires, message: optionalString(item, 'message', gateWhere, problems) });
+    gates.push({ requires, message: optionalString(item, 'message', gateWhere, problems), glitch: item.glitch === true });
   });
   return gates;
 }

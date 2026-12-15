@@ -150,6 +150,8 @@ export interface LevelDef {
 export interface ChapterGate {
   requires: readonly Requirement[];
   message: string | null;
+  /** Show the message as big glitching words on black instead of a card. */
+  glitch: boolean;
 }
 
 /** One entry of chapter.json "levels". levelId is the full id, such as "chapter-1/level-1". */
@@ -174,6 +176,11 @@ export interface ChapterDef {
   intro: string | null;
   /** False skips the "Chapter N" card, for a chapter that must not look like a game yet. */
   titleCard: boolean;
+  /**
+   * True: finishing a day does not open the shop. A level script opens it
+   * (state "shop.unlocked") when the story asks for it.
+   */
+  shopByStory: boolean;
   file: string;
   /**
    * In play order. Each finished focus day moves one step forward,

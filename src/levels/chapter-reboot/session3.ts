@@ -12,6 +12,7 @@ const NOTICE_AT = 40;
 export const session3: LevelScriptFactory = (ctx) => {
   const beats = new Beats();
   let noticed = false;
+  let openedShop = false;
 
   const notice = async () => {
     noticed = true;
@@ -38,6 +39,11 @@ export const session3: LevelScriptFactory = (ctx) => {
       return;
     }
     await ctx.playDialogue('rb_s3_hand');
+    // Iris asked for Memory+: from now on the app has a shop.
+    if (!ctx.state.flag('shop.unlocked')) {
+      ctx.state.set('shop.unlocked', true);
+      openedShop = true;
+    }
     if (!ctx.isHere()) {
       return;
     }
@@ -59,7 +65,7 @@ export const session3: LevelScriptFactory = (ctx) => {
       void ctx.preload([ART.look, ART.hand]);
       beats.after(900, () => {
         if (ctx.isHere()) {
-          ctx.toast({ text: '3-day streak! Iris is happy to see you.' });
+          ctx.toast({ text: 'Welcome back! Iris is happy to see you.' });
         }
       });
     },
@@ -75,7 +81,7 @@ export const session3: LevelScriptFactory = (ctx) => {
     },
 
     summary() {
-      return sessionReport({ note: 'New in the shop: Memory+' });
+      return sessionReport({ unlockedShop: openedShop });
     },
   };
 };

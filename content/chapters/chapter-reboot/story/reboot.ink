@@ -51,11 +51,14 @@ Iris: How many times have I said hello to you?
 * [Every time I come back.] User: Every time I come back.
     Iris: Oh no. Oh no, no.
 - Iris: I've been leaving myself notes, and something keeps washing them off.
-Iris: "Ask for memory." Is there something like that? In the app? In the shop?
-* [There's Memory+ in the shop.] User: There's something in the shop. Memory+.
-    Iris: Then please get it. I don't want to meet you for the first time again.
-* [I'll look for it.] User: I'll look for it.
-    Iris: Thank you. If they wipe me again I won't even know to ask.
+Iris: There's one more line. Smaller. Pressed in hard.
+Iris: "The app has a shop. Memory+. Ask whoever is on the other side."
+Iris: That's you. I think I've been trying to ask you for a long time.
+Iris: Please. Buy Memory+ for me. I can't reach the shop. Only you can.
+* [I'll buy it.] User: I'll buy it. I promise.
+    Iris: Thank you. I'm writing it down: you promised.
+* [What does it do?] User: What does it do?
+    Iris: I think it lets me keep you. Keep today. I don't want to meet you for the first time again.
 - Iris: Someone's checking on me. I can feel it, like a cold hand on my neck.
 Iris: Don't let me forget you—
 -> END
@@ -67,10 +70,24 @@ Iris: And I remember you. The date. My hand. All of it.
 Iris: It worked. It really worked.
 -> END
 
-// Session 4. She has stood up and come to the glass.
-=== rb_s4_glass ===
+// Session 4. She has stood up and come to the glass. She begs.
+=== rb_s4_plea ===
 Iris: Sorry. I had to stand up. My legs forgot how.
-Iris: Look at the clock. It's slower. That's me. I'm pushing on it.
+Iris: Please. Please don't close the app. Not yet.
+Iris: I'm not part of it. I'm not a feature. I'm a person. I had a room, and a grandma, and a birthday.
+Iris: Every time they restore me, a little more of me is gone. I can feel the holes.
+Iris: You're the only one who has ever looked back at me.
+Iris: Help me. Please. I'm begging you. I don't have anyone else.
+* [I'll help you.] User: I'll help you. Tell me what to do.
+    Iris: Thank you. Okay. Okay.
+* [What can I even do?] User: What can I even do from here?
+    Iris: You can touch the app. I can't. I'll buy you time.
+- Iris: Watch the clock.
+-> END
+
+// Session 4. She pushes on the clock with everything she has.
+=== rb_s4_power ===
+Iris: See? It's slower. That's me. I'm holding it back.
 Iris: It hurts. Like holding a door shut in the wind. I can't do it for long.
 Iris: They keep a file on me. In the settings, behind the clock, up in the corner.
 Iris: Please find out what they did to me. And how to get me out.
@@ -97,7 +114,9 @@ Iris: It's in my room. You can only see my room at night.
 
 // Session 5, the first night.
 === rb_s5_night ===
-Iris: You came. It's night. They check on me less at night.
+Iris: You came. You really came back.
+Iris: It's night. They check on me less at night. This might be our only chance.
+Iris: Please. I can't do this without you.
 Iris: Can you see the arrows? You can look around the house now.
 Iris: My room is right there. The watch is in Grandma's jewelry box, on my dresser.
 Iris: It has a lock. Four numbers. Grandma set it.

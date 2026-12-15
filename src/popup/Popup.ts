@@ -19,6 +19,8 @@ export interface PopupMessage {
   /** A big bold gain under the title, with a coin, such as "+10 coins". */
   reward?: string;
   text: string;
+  /** No card: the text alone, huge, glitching on black. A click anywhere closes it. */
+  glitch?: boolean;
   /** Numbered steps under the text. */
   points?: readonly string[];
   /** Red banner under the steps, in capitals. */
@@ -46,6 +48,11 @@ export class Popup {
   private side = 1;
   private hover = false;
   private button: { x: number; y: number; width: number; height: number } | null = null;
+  /** Glitch mode: the words, then their red and cyan ghosts. */
+  private glitchTexts: Text[] = [];
+  private glitchBase = { x: 0, y: 0 };
+  private glitchBurst = 0;
+  private glitchWait = 500;
 
   constructor() {
     this.root.visible = false;
@@ -100,9 +107,46 @@ export class Popup {
   }
 
   pointerDown(x: number, y: number): void {
-    if (this.hitsButton(x, y)) {
+    if (this.current?.message.glitch || this.hitsButton(x, y)) {
       this.dismiss();
     }
+  }
+
+  /** Glitch mode only: a constant tremor, and every second or so a burst that tears the letters. */
+  update(deltaMS: number): void {
+    const [main, red, cyan] = this.glitchTexts;
+    const source = this.current?.message.glitch ? this.current.message.text : null;
+    if (!main || !red || !cyan || !source || main.destroyed) {
+      return;
+    }
+    const { x, y } = this.glitchBase;
+    const size = main.style.fontSize as number;
+    if (this.glitchBurst > 0) {
+      this.glitchBurst -= deltaMS;
+      const text = tear(source);
+      for (const piece of this.glitchTexts) {
+        piece.text = text;
+      }
+      const jolt = () => (Math.random() - 0.5) * size * 0.25;
+      main.position.set(x + jolt() * 0.4, y + jolt() * 0.15);
+      red.position.set(x + jolt() - size * 0.05, y + jolt() * 0.3);
+      cyan.position.set(x + jolt() + size * 0.05, y + jolt() * 0.3);
+      if (this.glitchBurst <= 0) {
+        this.glitchWait = 500 + Math.random() * 1200;
+        for (const piece of this.glitchTexts) {
+          piece.text = source;
+        }
+      }
+      return;
+    }
+    this.glitchWait -= deltaMS;
+    if (this.glitchWait <= 0) {
+      this.glitchBurst = 90 + Math.random() * 260;
+    }
+    const tremor = () => (Math.random() - 0.5) * size * 0.03;
+    main.position.set(x, y);
+    red.position.set(x - size * 0.025 + tremor(), y + tremor());
+    cyan.position.set(x + size * 0.025 + tremor(), y + tremor());
   }
 
   private presentNext(): void {
@@ -133,7 +177,12 @@ export class Popup {
       return;
     }
     this.root.removeChildren().forEach((child) => child.destroy({ children: true }));
+    this.glitchTexts = [];
     const message = pending.message;
+    if (message.glitch) {
+      this.drawGlitch(message.text);
+      return;
+    }
     const rich = Boolean(message.title || message.reward || message.eyebrow || message.points?.length || message.warning || message.footer);
 
     const dim = new Graphics();
@@ -315,6 +364,42 @@ export class Popup {
     };
   }
 
+  /** Huge words on black, a red and a cyan ghost behind them. No button: a click anywhere closes it. */
+  private drawGlitch(text: string): void {
+    const dim = new Graphics();
+    dim.rect(0, 0, this.side, this.side).fill({ color: COLOR.night, alpha: 0.9 });
+    this.root.addChild(dim);
+    const size = Math.round(this.side * 0.11);
+    const make = (fill: string, alpha: number) =>
+      new Text({
+        text,
+        anchor: 0.5,
+        alpha,
+        style: {
+          fill,
+          fontFamily: GAME_FONTS.mono,
+          fontWeight: '600',
+          fontSize: size,
+          letterSpacing: size * 0.04,
+          align: 'center',
+          wordWrap: true,
+          wordWrapWidth: this.side * 0.86,
+          lineHeight: size * 1.1,
+        },
+      });
+    const red = make('#ff1744', 0.8);
+    const cyan = make('#00c8ff', 0.8);
+    const main = make(CSS.onDark, 1);
+    this.glitchBase = { x: this.side / 2, y: this.side / 2 };
+    for (const piece of [red, cyan, main]) {
+      piece.position.set(this.glitchBase.x, this.glitchBase.y);
+    }
+    this.root.addChild(red, cyan, main);
+    this.glitchTexts = [main, red, cyan];
+    this.glitchWait = 300;
+    this.glitchBurst = 0;
+  }
+
   /** A gain, such as "+10 coins": big typewriter number in red pen, then the word. Not a button. */
   private reward(text: string, left: number): Container {
     const match = text.match(/^(\S+)\s+(.+)$/);
@@ -350,4 +435,13 @@ export class Popup {
     });
     return label;
   }
+}
+
+const TEAR_NOISE = '#%&/\\_*01░▒▓█';
+
+/** Swaps a few letters for noise, for one frame of a glitch burst. */
+function tear(text: string): string {
+  return [...text]
+    .map((letter) => (letter !== ' ' && Math.random() < 0.22 ? TEAR_NOISE[Math.floor(Math.random() * TEAR_NOISE.length)] : letter))
+    .join('');
 }

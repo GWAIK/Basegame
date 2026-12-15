@@ -35,6 +35,16 @@ export const session6: LevelScriptFactory = (ctx) => {
   let taps = 0;
   let developer = false;
   let warned = 0;
+  let struggling = false;
+
+  /** Her grip is giving out: show her at the end of her strength. Once. */
+  const struggle = () => {
+    if (struggling) {
+      return;
+    }
+    struggling = true;
+    void ctx.scene?.replaceBackground(ART.powerNight[1], 'cover');
+  };
 
   const doc = () => settingsApp({
     session: 6,
@@ -91,6 +101,7 @@ export const session6: LevelScriptFactory = (ctx) => {
     ctx.timer.setColor(null);
     ctx.playSound(SOUND.glitch, 0.65);
     ctx.shake(18, 700);
+    struggle();
     ctx.playAmbience(SOUND.riseup, 0.8, 2);
     ctx.toast({ text: 'Release blocked. Restoring your companion…', holdMs: 2400, replace: true });
     ctx.say('No— I’m holding the door. Don’t let go.', 3000);
@@ -166,6 +177,15 @@ export const session6: LevelScriptFactory = (ctx) => {
     if (!ctx.isHere()) {
       return;
     }
+    // The watch in her hand, she pushes on the clock.
+    ctx.playSound(SOUND.glitch, 0.3);
+    ctx.shake(10, 360);
+    await ctx.fx.fadeBlack(0.85, 120);
+    await ctx.scene?.replaceBackground(ART.powerNight[0], 'cover');
+    await ctx.fx.fadeBlack(0, 260);
+    if (!ctx.isHere()) {
+      return;
+    }
     phase = 'work';
     ctx.timer.setColor(CLOCK_HINT);
     ctx.fx.setHold(1, HOLD_LABEL);
@@ -173,7 +193,7 @@ export const session6: LevelScriptFactory = (ctx) => {
 
   return {
     start() {
-      void ctx.preload([ART.watchNight, ART.nightEmpty, ART.nightStudy]);
+      void ctx.preload([ART.watchNight, ...ART.powerNight, ART.nightEmpty, ART.nightStudy]);
       void begin();
     },
 
@@ -190,7 +210,9 @@ export const session6: LevelScriptFactory = (ctx) => {
         ctx.say('It’s getting heavy.');
       } else if (phase === 'work' && warned === 1 && left < 0.2) {
         warned = 2;
-        ctx.say('Hurry. Please.');
+        struggle();
+        ctx.shake(10, 380);
+        ctx.say('I can’t… it’s slipping. Hurry. Please.');
       }
       if (grip <= 0) {
         void fail();

@@ -11,7 +11,7 @@
       "name": "Study",
       "fit": "width",
       "look": true,
-      "background": "/shared/backgrounds/day-study.webp"
+      "background": "/chapters/chapter-reboot/art/scenes/day-neutral.webp"
     }
   }
 }

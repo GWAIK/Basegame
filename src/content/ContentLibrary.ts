@@ -439,6 +439,7 @@ function loadChapters(levels: readonly LevelDef[], problems: ContentProblems): C
       name: '',
       intro: null,
       titleCard: true,
+      shopByStory: false,
       file,
       levels: levels
         .filter((level) => level.chapterId === id)

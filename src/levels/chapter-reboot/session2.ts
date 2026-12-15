@@ -55,7 +55,7 @@ export const session2: LevelScriptFactory = (ctx) => {
       void ctx.preload([ART.look]);
       beats.after(900, () => {
         if (ctx.isHere()) {
-          ctx.toast({ text: 'Welcome back! You’re on a 2-day streak.' });
+          ctx.toast({ text: 'Welcome back! Ready for another session?' });
         }
       });
     },

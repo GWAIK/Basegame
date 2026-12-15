@@ -2,6 +2,7 @@
   "$schema": "../../schemas/chapter.schema.json",
   "name": "Reboot",
   "titleCard": false,
+  "shopByStory": true,
   "levels": [
     { "id": "session-1" },
     { "id": "session-2" },
@@ -11,7 +12,8 @@
       "gates": [
         {
           "requires": { "item.memory-plus": true },
-          "message": "Iris can't keep up with you yet. Memory+ helps your companion remember your sessions. Find it in the shop."
+          "message": "GO TO THE SHOP",
+          "glitch": true
         }
       ]
     },

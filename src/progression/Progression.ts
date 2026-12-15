@@ -6,7 +6,7 @@ import type { GameState } from '../state/GameState';
 /** What Start Focus does next. */
 export type FocusPlan =
   | { kind: 'level'; chapter: ChapterDef; level: LevelDef }
-  | { kind: 'blocked'; message: string }
+  | { kind: 'blocked'; message: string; glitch: boolean }
   | { kind: 'none' };
 
 const BLOCKED_FALLBACK = 'Not yet.';
@@ -52,7 +52,7 @@ export class Progression {
     const entry = chapter.levels[index];
     for (const gate of entry.gates) {
       if (!meetsAll(this.state, gate.requires)) {
-        return { kind: 'blocked', message: gate.message ?? BLOCKED_FALLBACK };
+        return { kind: 'blocked', message: gate.message ?? BLOCKED_FALLBACK, glitch: gate.glitch };
       }
     }
     const level = this.content.level(entry.levelId);
@@ -64,6 +64,10 @@ export class Progression {
     const chapter = this.chapter;
     if (chapter) {
       this.state.add(`day.${chapter.id}`, 1);
+    }
+    if (chapter?.shopByStory) {
+      // The story opens the shop itself.
+      return false;
     }
     const unlockedNow = !this.shopUnlocked;
     this.state.set('shop.unlocked', true);

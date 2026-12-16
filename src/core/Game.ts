@@ -34,6 +34,8 @@ import { LookTransition } from '../hud/LookTransition';
 import { ScreenFx } from '../hud/ScreenFx';
 import { SideArrows } from '../hud/SideArrows';
 import { Subtitle } from '../hud/Subtitle';
+import { CoinBadge } from '../hud/CoinBadge';
+import { Onboarding } from '../onboarding/Onboarding';
 import { Toast, type ToastMessage } from '../hud/Toast';
 import { EventBus } from './EventBus';
 import type { GameEvents, SceneLocation } from './GameEvents';
@@ -85,6 +87,10 @@ export class Game {
   /** Notifications from the app, or from Iris, sliding down from the top. */
   private readonly toast = new Toast();
   private readonly subtitle = new Subtitle();
+  /** The wallet, always in the top-left corner. */
+  private readonly coinBadge = new CoinBadge();
+  /** First-run screens over the menu. */
+  private readonly onboarding = new Onboarding();
   private readonly permission = new PermissionPrompt();
   /** Restores, words on the glass, cuts to black. Drawn over the scene for level scripts. */
   private readonly screenFx = new ScreenFx();
@@ -175,6 +181,8 @@ export class Game {
       this.chapterCard.root,
       this.subtitle.root,
       this.popup.root,
+      this.onboarding.root,
+      this.coinBadge.root,
       this.permission.root,
       this.toast.root,
     );
@@ -227,7 +235,9 @@ export class Game {
         this.chapterCard.update(ticker.deltaMS);
         this.toast.update(ticker.deltaMS);
         this.subtitle.update(ticker.deltaMS);
+        this.coinBadge.update(ticker.deltaMS, this.wallet.coins, this.coinBadgeVisible());
         this.popup.update(ticker.deltaMS);
+        this.onboarding.update(ticker.deltaMS);
         this.permission.update(ticker.deltaMS);
         this.screenFx.update(ticker.deltaMS);
         this.appPanel.tick(ticker.deltaMS);
@@ -586,6 +596,8 @@ export class Game {
     this.popup.resize(side);
     this.toast.resize(side);
     this.subtitle.resize(side);
+    this.coinBadge.resize(side);
+    this.onboarding.resize(side);
     this.permission.resize(side);
     this.screenFx.resize(side);
     this.appPanel.resize(side);
@@ -648,6 +660,10 @@ export class Game {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.permission.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
       }
+      if (this.onboarding.isOpen) {
+        canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.onboarding.hoverAt(point.x, point.y) ? 'pointer' : '');
+        return;
+      }
       if (this.popup.isOpen) {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.popup.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
@@ -676,6 +692,7 @@ export class Game {
         : this.dialogue.isActive
           ? null
           : this.sideArrows.hitAt(point.x, point.y)
+            || (this.inScreen(point) && this.activeScript()?.hoverAt?.(point.x, point.y))
             ? 'pointer'
             : (this.inScreen(point) ? (this.scene?.onPointerMove(point.x, point.y) ?? null) : null);
       canvas.style.cursor = this.gameCursor(cursor);
@@ -699,6 +716,12 @@ export class Game {
       if (this.permission.isOpen) {
         if (this.inScreen(point)) {
           this.permission.pointerDown(point.x, point.y);
+        }
+        return;
+      }
+      if (this.onboarding.isOpen) {
+        if (this.inScreen(point)) {
+          this.onboarding.pointerDown(point.x, point.y);
         }
         return;
       }
@@ -752,6 +775,7 @@ export class Game {
         || this.dialogue.isActive
         || this.popup.isOpen
         || this.permission.isOpen
+        || this.onboarding.isOpen
         || this.appPanel.isOpen
         || this.shop.isOpen
         || this.focusScreen.isOpen
@@ -795,6 +819,12 @@ export class Game {
       }
       if (this.permission.isOpen) {
         if (this.permission.keyDown(event.code)) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (this.onboarding.isOpen) {
+        if (this.onboarding.keyDown(event.code)) {
           event.preventDefault();
         }
         return;
@@ -1209,6 +1239,21 @@ export class Game {
     await this.popup.show(summary);
   }
 
+  /**
+   * The coin badge lives on the menu only: never during a focus session.
+   * It also hides behind full screens: loading, focus, the chapter card, the shop (it shows its own), the app and locks.
+   */
+  private coinBadgeVisible(): boolean {
+    return this.currentLocation?.levelId === 'menu'
+      && !this.loading
+      && !this.onboarding.isOpen
+      && !this.focusScreen.isOpen
+      && !this.chapterCard.isOpen
+      && !this.shop.isOpen
+      && !this.appPanel.isOpen
+      && !this.lockScreen.isOpen;
+  }
+
   /** A notification. One from Iris wears her portrait. */
   private showToast(message: ToastMessage): void {
     if (message.from === 'iris') {
@@ -1281,6 +1326,7 @@ export class Game {
       },
       playDialogue: (knot) => this.playDialogueAndWait(knot),
       showPopup: (message) => this.popup.show(message),
+      showOnboarding: (pages) => this.onboarding.show(pages),
       toast: (message) => this.showToast(message),
       say: (text, holdMs) => this.subtitle.say('Iris', text, holdMs),
       openApp: (doc, onAction) => this.appPanel.open(doc, onAction ?? null),

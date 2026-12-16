@@ -1,3 +1,4 @@
+import type { OnboardingPage } from '../onboarding/Onboarding';
 import type { ContentLibrary } from '../content/ContentLibrary';
 import type { FocusScreen } from '../focus/FocusScreen';
 import type { AppActionHandler, AppDoc } from '../app/AppPanel';
@@ -34,6 +35,8 @@ export interface LevelContext {
   playDialogue(knot: string): Promise<void>;
   /** A card over the scene. The clock waits while it is open. Resolves when it is closed. */
   showPopup(message: PopupMessage): Promise<void>;
+  /** Full-screen first-run pages: a drawing, a title, a line each. Resolves when the player is through or skips. */
+  showOnboarding(pages: readonly OnboardingPage[]): Promise<void>;
   /** A notification sliding down from the top. It does not wait. */
   toast(message: ToastMessage): void;
   /** Iris speaks one line at the bottom of the frame. It does not wait or stop the clock. */
@@ -88,6 +91,8 @@ export interface LevelScript {
   start?(): void;
   /** A click anywhere while playing, in frame pixels. Return true to keep it from the scene. */
   pointerDown?(x: number, y: number): boolean;
+  /** The pointer moved while playing, in frame pixels. Return true to show the hand cursor there. */
+  hoverAt?(x: number, y: number): boolean;
   /** A key while playing, before pause. Return true to keep it for the script. */
   keyDown?(code: string): boolean;
   /** The popup shown on the menu after this level's day ends. Null keeps the default one. */

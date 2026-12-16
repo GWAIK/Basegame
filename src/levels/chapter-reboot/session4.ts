@@ -101,7 +101,7 @@ export const session4: LevelScriptFactory = (ctx) => {
     if (action === 'page:history') {
       ctx.say('Scroll down. All the way down. That’s where I start.');
     } else if (action === 'page:pin') {
-      ctx.say('The day I sat down. It’s at the very bottom of the history.');
+      ctx.say('The day I sat down. It’s on my page, and at the very bottom of the history.');
     } else if (action === 'page:diagnostics') {
       ctx.state.set(KEY.diagnostics, true);
       ctx.playSound(SOUND.whisper, 0.35);

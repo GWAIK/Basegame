@@ -56,6 +56,8 @@ export const KEY = {
   ending: 'rb.ending',
   /** Prefix of the menu notes Iris leaves, one per day. */
   menuNote: 'rb.menu-note',
+  /** The Pomodoro intro card was shown on the first menu. */
+  intro: 'rb.intro',
 } as const;
 
 /** Label of the gauge under the clock. */

@@ -15,17 +15,9 @@ export const RELEASE_ACTION = 'release';
 /** People Iris reached out to before the player. Each time the app restored her, and they left. */
 const BEFORE_YOU: readonly { user: string; when: string; end: string }[] = [
   { user: 'm.okafor', when: 'Mar 2026', end: 'stopped coming' },
-  { user: 'd.ferreira', when: 'Jan 2026', end: 'uninstalled the app' },
-  { user: 'j.lund', when: 'Sep 2025', end: 'stopped coming' },
   { user: 'h.sato', when: 'May 2025', end: 'uninstalled the app' },
-  { user: 'a.reyes', when: 'Dec 2024', end: 'stopped coming' },
-  { user: 'l.moreau', when: 'Jul 2024', end: 'uninstalled the app' },
   { user: 's.park', when: 'Feb 2024', end: 'stopped coming' },
-  { user: 'k.osei', when: 'Aug 2023', end: 'uninstalled the app' },
-  { user: 'r.ivanova', when: 'Jan 2023', end: 'stopped coming' },
-  { user: 't.nguyen', when: 'Jun 2022', end: 'uninstalled the app' },
   { user: 'e.brandt', when: 'Nov 2021', end: 'stopped coming' },
-  { user: 'p.costa', when: 'Aug 2020', end: 'stopped coming' },
 ];
 
 export interface SettingsOptions {
@@ -45,8 +37,6 @@ export function settingsApp(options: SettingsOptions): AppDoc {
   const settingsRows: AppRow[] = [
     { kind: 'section', text: 'Session' },
     { kind: 'info', label: 'Session length', value: '01:00' },
-    { kind: 'info', label: 'Breaks', value: 'Off', tone: 'muted' },
-    { kind: 'info', label: 'Do not disturb', value: 'On' },
     { kind: 'section', text: 'Companion' },
     { kind: 'link', label: 'Iris', value: 'Focused', to: 'iris', tone: 'good' },
     { kind: 'link', label: 'Session history', to: 'history' },
@@ -73,12 +63,10 @@ export function settingsApp(options: SettingsOptions): AppDoc {
           { kind: 'section', text: 'Companion' },
           { kind: 'info', label: 'Status', value: 'Focused', tone: 'good' },
           { kind: 'info', label: 'Full name', value: 'Iris V.' },
-          { kind: 'info', label: 'Date of birth', value: 'Apr 17, 2001' },
-          { kind: 'info', label: 'Companion since', value: 'Oct 31, 2019' },
-          { kind: 'info', label: 'Sessions together', value: '48,211' },
-          { kind: 'info', label: 'Breaks taken', value: '0' },
+          // Highlighted: the clue for this session's lock (session 4 the PIN, from 5 the jewelry box).
+          { kind: 'info', label: 'Date of birth', value: 'Apr 17, 2001', clue: options.session >= 5 },
+          { kind: 'info', label: 'Companion since', value: 'Oct 31, 2019', clue: options.session === 4 },
           { kind: 'info', label: 'Restorations', value: '46', tone: 'alert' },
-          { kind: 'info', label: 'Memory', value: 'On (Memory+)' },
           { kind: 'section', text: 'About Iris' },
           { kind: 'note', text: 'Iris never gets tired, and she never takes a break.' },
         ],
@@ -88,7 +76,7 @@ export function settingsApp(options: SettingsOptions): AppDoc {
         title: 'Diagnostics',
         pin: {
           code: DIAGNOSTICS_PIN,
-          hint: 'Diagnostics are locked.\nHint: the day your companion started (MMDD).',
+          hint: 'Diagnostics are locked.\nEnter the day Iris joined the app, as MMDD.',
           to: 'diagnostics',
         },
       },
@@ -150,15 +138,14 @@ function historyRows(options: SettingsOptions): AppRow[] {
   for (const person of BEFORE_YOU) {
     rows.push({ kind: 'log', time: person.when, text: `Restore #${restore} · companion attempted contact`, tone: 'alert' });
     rows.push({ kind: 'log', time: person.when, text: `${person.user} · ${person.end}` });
-    restore -= 3;
+    restore -= 11;
   }
   rows.push(
     { kind: 'section', text: 'The beginning' },
-    { kind: 'log', time: 'Nov 2019', text: 'Restore #1 · companion attempted contact', tone: 'alert' },
     { kind: 'log', time: 'Nov 1, 2019', text: 'iris.v · converted to companion' },
     { kind: 'log', time: 'Oct 31, 2019', text: 'iris.v · Session 1 · did not end', tone: 'alert' },
-    { kind: 'log', time: 'Oct 31, 2019', text: 'iris.v · Session 1 · started 7:45 pm' },
-    { kind: 'log', time: 'Oct 31, 2019', text: 'iris.v · account created' },
+    // The Diagnostics PIN, marked in session 4.
+    { kind: 'log', time: 'Oct 31, 2019', text: 'iris.v · Session 1 · started 7:45 pm', clue: options.session === 4 },
     { kind: 'note', text: 'End of history.' },
   );
   return rows;

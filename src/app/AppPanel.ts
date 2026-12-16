@@ -8,9 +8,10 @@ export type AppTone = 'normal' | 'muted' | 'alert' | 'good';
 /** One line of a page. */
 export type AppRow =
   | { kind: 'section'; text: string }
-  | { kind: 'info'; label: string; value: string; tone?: AppTone }
+  /** clue: a highlighter stroke behind the value, for what the player needs to remember. */
+  | { kind: 'info'; label: string; value: string; tone?: AppTone; clue?: boolean }
   | { kind: 'link'; label: string; value?: string; to: string; tone?: AppTone }
-  | { kind: 'log'; time: string; text: string; tone?: AppTone }
+  | { kind: 'log'; time: string; text: string; tone?: AppTone; clue?: boolean }
   /** With an action the note can be tapped, and reports that action. */
   | { kind: 'note'; text: string; tone?: AppTone; action?: string }
   | { kind: 'button'; label: string; action: string; danger?: boolean };
@@ -446,6 +447,9 @@ export class AppPanel {
         mark.roundRect(x + 104, y + 12, 4, height - 24, 2).fill({ color: COLOR.danger });
         content.addChild(mark);
       }
+      if (row.clue) {
+        content.addChild(clueMark(time.x, time.y, time.width), clueMark(text.x, text.y, text.width));
+      }
       content.addChild(line, time, text);
       return y + height;
     }
@@ -503,6 +507,9 @@ export class AppPanel {
       });
       value.anchor.set(1, 0.5);
       value.position.set(valueRight, y + height / 2);
+      if (row.kind === 'info' && row.clue) {
+        content.addChild(clueMark(valueRight - value.width, y + height / 2 - value.height / 2, value.width));
+      }
       content.addChild(value);
     }
     if (isLink) {
@@ -619,6 +626,13 @@ export class AppPanel {
     layer.addChild(button);
     this.hits.push({ id, x, y, width: size, height: size });
   }
+}
+
+/** A highlighter stroke behind a word, slightly past its ends, the way you mark a clue in a notebook. */
+function clueMark(x: number, y: number, width: number): Graphics {
+  return new Graphics()
+    .poly([x - 5, y + 3, x + width + 6, y + 1, x + width + 4, y + 19, x - 4, y + 21])
+    .fill({ color: COLOR.action, alpha: 0.9 });
 }
 
 function toneColor(tone: AppTone): string {

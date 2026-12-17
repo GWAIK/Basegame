@@ -30,7 +30,7 @@ export const session4: LevelScriptFactory = (ctx) => {
     HOLD_FLOOR,
     HOLD_STEP_MS,
     () => {
-      ctx.say('I can’t hold it much longer. Please hurry.');
+      ctx.say('I’m losing it. Hurry.');
     },
     () => void strain(),
   );
@@ -44,7 +44,7 @@ export const session4: LevelScriptFactory = (ctx) => {
     ctx.shake(12, 420);
     await ctx.scene?.replaceBackground(ART.power[1], 'cover');
     if (phase === 'search') {
-      ctx.say('It’s slipping. I can’t… Please. Hurry.', 4200);
+      ctx.say('It’s slipping. Come on, come on…', 4200);
     }
   };
 
@@ -53,7 +53,7 @@ export const session4: LevelScriptFactory = (ctx) => {
       return;
     }
     nudges += 1;
-    const lines = ['Tap the clock. Up in the corner.', 'The clock. Please.'];
+    const lines = ['The clock. Top corner. Tap it.', 'Please. The clock.'];
     ctx.say(lines[Math.min(nudges, lines.length) - 1]);
     if (nudges < lines.length) {
       beats.after(15000, remind);
@@ -88,7 +88,7 @@ export const session4: LevelScriptFactory = (ctx) => {
     }
     await ctx.scene?.replaceBackground(ART.study);
     ctx.playAmbience(SOUND.guitar, 0.4, 3);
-    ctx.say('Still here. I still remember you.');
+    ctx.say('Still here. Still me.');
     phase = 'done';
     clockRunsOut(ctx);
   };
@@ -99,9 +99,9 @@ export const session4: LevelScriptFactory = (ctx) => {
     }
     seen.add(action);
     if (action === 'page:history') {
-      ctx.say('Scroll down. All the way down. That’s where I start.');
+      ctx.say('Scroll all the way down. That’s where I start.');
     } else if (action === 'page:pin') {
-      ctx.say('The day I sat down. It’s on my page, and at the very bottom of the history.');
+      ctx.say('The day I sat down. It’s on my page. And at the bottom of the history.');
     } else if (action === 'page:diagnostics') {
       ctx.state.set(KEY.diagnostics, true);
       ctx.playSound(SOUND.whisper, 0.35);
@@ -122,7 +122,7 @@ export const session4: LevelScriptFactory = (ctx) => {
       void caught();
       return;
     }
-    ctx.say('There’s a file on me in there. Diagnostics. Please.');
+    ctx.say('It’s in there. Diagnostics. Please.');
   };
 
   const begin = async () => {
@@ -172,6 +172,10 @@ export const session4: LevelScriptFactory = (ctx) => {
 
     update(deltaMS) {
       beats.update(deltaMS);
+    },
+
+    hoverAt(x, y) {
+      return phase === 'search' && onClock(ctx, x, y);
     },
 
     pointerDown(x, y) {

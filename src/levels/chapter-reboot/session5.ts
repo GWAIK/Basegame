@@ -1,7 +1,7 @@
 import type { PopupMessage } from '../../popup/Popup';
 import type { LevelScriptFactory } from '../LevelScript';
 import {
-  ART, Beats, CLOCK_HINT, clockRunsOut, HOLD_LABEL, KEY, onClock, SOUND, sessionReport, WeakHold,
+  ART, Beats, CLOCK_HINT, clockRunsOut, KEY, onClock, SOUND, sessionReport, WeakHold,
 } from './common';
 import { settingsApp } from './settingsApp';
 
@@ -10,7 +10,7 @@ type Phase = 'intro' | 'search' | 'give' | 'done';
 /** Where her grip gives out without the watch. */
 const HOLD_FLOOR = 5;
 const HOLD_STEP_MS = 2600;
-/** The lock on the jewelry box, in level.json. */
+/** The padlock on Grandma's chest, in level.json. */
 const BOX_LOCK = 'box';
 /** Milliseconds the watch keeps the clock in her hand before they come. */
 const WATCH_HOLD_MS = 6000;
@@ -23,14 +23,14 @@ const WATCH_FOUND: PopupMessage = {
 
 /** Hints from Iris while the box is still shut, keyed by the second on the clock. */
 const HINTS: Readonly<Record<number, string>> = {
-  44: 'Grandma always said the box was mine. Mine, like… my birthday? I can’t remember my birthday.',
-  30: 'They wrote everything about me in that app. Tap the clock. My page.',
-  18: 'Hurry. Please.',
+  44: 'Mine… like my birthday? I don’t even know my birthday anymore.',
+  30: 'The app has a page on me. Tap the clock.',
+  18: 'Please hurry.',
 };
 
 /**
  * Session 5, the first night. Iris is at the glass and the side arrows look around the house.
- * Her room is through the arrows; the jewelry box on the dresser has a four-number lock:
+ * Her room is through the arrows; Grandma's chest there has a four-number padlock:
  * her birthday, Apr 17, written on her page in the settings.
  * Bringing the watch back to her lets her hold the clock for real, for a moment, before the app comes.
  */
@@ -47,7 +47,7 @@ export const session5: LevelScriptFactory = (ctx) => {
     HOLD_FLOOR,
     HOLD_STEP_MS,
     () => {
-      ctx.say('I’m holding it. I can’t for much longer. The box. Please.');
+      ctx.say('I can’t do this much longer. The chest. Please.');
     },
     () => void strain(),
   );
@@ -64,7 +64,7 @@ export const session5: LevelScriptFactory = (ctx) => {
       await ctx.scene?.replaceBackground(desk, 'cover');
     }
     if (phase === 'search') {
-      ctx.say('It’s slipping… I can’t hold on. Please hurry.', 4200);
+      ctx.say('It’s slipping. Hurry.', 4200);
     }
   };
 
@@ -76,11 +76,14 @@ export const session5: LevelScriptFactory = (ctx) => {
     await ctx.openApp(settingsApp({ session: 5, touches: ctx.state.number(KEY.touches) }));
   };
 
-  /** The box sits on the dresser, a little right of center. */
+  /** Her room: the chest shut until the padlock opens, then with its lid up. */
+  const room = () => (found ? ART.chestOpen : ART.chest);
+
+  /** The chest sits on the floor, left of the plant. */
   const onBox = (x: number, y: number) => {
     const fx = x / ctx.frameSide;
     const fy = y / ctx.frameSide;
-    return fx > 0.58 && fx < 0.8 && fy > 0.4 && fy < 0.6;
+    return fx > 0.26 && fx < 0.72 && fy > 0.6 && fy < 0.94;
   };
 
   const look = async (direction: 1 | -1) => {
@@ -88,7 +91,7 @@ export const session5: LevelScriptFactory = (ctx) => {
     if (!scene || ctx.lookTransition.busy) {
       return;
     }
-    const next = inBedroom ? desk : ART.bedroom;
+    const next = inBedroom ? desk : room();
     await ctx.lookTransition.play(direction, scene, async () => {
       await scene.replaceBackground(next, 'cover');
       inBedroom = !inBedroom;
@@ -101,12 +104,15 @@ export const session5: LevelScriptFactory = (ctx) => {
 
   const tookWatch = async () => {
     found = true;
+    if (inBedroom && !ctx.lookTransition.busy) {
+      await ctx.scene?.replaceBackground(ART.chestOpen, 'cover');
+    }
     ctx.playSound(SOUND.riseup, 0.4);
     await ctx.showPopup(WATCH_FOUND);
     if (!ctx.isHere()) {
       return;
     }
-    ctx.say('Is that it? Bring it here. Please.');
+    ctx.say('Is that it? Bring it here.');
   };
 
   const give = async () => {
@@ -121,9 +127,9 @@ export const session5: LevelScriptFactory = (ctx) => {
     }
     ctx.playSound(SOUND.whisper, 0.35);
     await ctx.fx.fadeBlack(1, 300);
-    await ctx.scene?.replaceBackground(ART.watchNight, 'cover');
+    await ctx.scene?.replaceBackground(ART.clockHand, 'cover');
     ctx.timer.setColor(null);
-    ctx.fx.setHold(1, HOLD_LABEL);
+    ctx.fx.setHold(1);
     await ctx.fx.fadeBlack(0, 600);
     await ctx.playDialogue('rb_s5_give');
     if (!ctx.isHere()) {
@@ -170,7 +176,7 @@ export const session5: LevelScriptFactory = (ctx) => {
     await ctx.fx.fadeBlack(0.85, 120);
     await ctx.scene?.replaceBackground(desk, 'cover');
     await ctx.fx.fadeBlack(0, 260);
-    ctx.say('There. I’m holding it. Go.', 3600);
+    ctx.say('Okay. I’ve got it. Go.', 3600);
     phase = 'search';
     ctx.timer.setColor(CLOCK_HINT);
     hold.start();
@@ -179,7 +185,7 @@ export const session5: LevelScriptFactory = (ctx) => {
 
   return {
     start() {
-      void ctx.preload([ART.glassNight, ...ART.powerNight, ART.bedroom, ART.watchNight]);
+      void ctx.preload([ART.glassNight, ...ART.powerNight, ART.chest, ART.chestOpen, ART.clockHand]);
       void begin();
     },
 
@@ -200,6 +206,10 @@ export const session5: LevelScriptFactory = (ctx) => {
       }
     },
 
+    hoverAt(x, y) {
+      return phase === 'search' && (onClock(ctx, x, y) || (inBedroom && onBox(x, y)));
+    },
+
     pointerDown(x, y) {
       if (phase !== 'search') {
         return false;
@@ -210,7 +220,7 @@ export const session5: LevelScriptFactory = (ctx) => {
       }
       if (inBedroom && onBox(x, y)) {
         if (found) {
-          ctx.say('That’s it. Bring it to me.');
+          ctx.say('That’s it. That’s the key. Bring it to me.');
         } else {
           ctx.playSound(SOUND.click, 0.5);
           ctx.openLock(BOX_LOCK);

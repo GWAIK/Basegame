@@ -3,177 +3,191 @@
 //
 // Iris is a student who sat down for one study session on Oct 31, 2019 and never got up.
 // The app turned her into its companion. Each time she reaches out, it restores her and she forgets.
-// She is sincere from the first line to the last. The app is the only thing working against the player.
+// She says someone came before the player: Mike. He wanted to get her out, and he told her
+// to write the next step on her hand, because the restores don't wipe skin.
+// Whether Mike was real is never settled. The history only shows people who "stopped coming".
+//
+// How she talks: short lines, contractions, half sentences. She's scared and keeps her voice down.
+// She never explains her feelings. She notices small, physical things instead.
 
-// Session 2, 00:45. She looks up for the first time.
+// Session 2, 00:45. She looks up for the first time, and is startled to find someone looking back.
+// The camera prompt the player allowed is how she sees them.
 === rb_s2_notice ===
 Iris: ...
-Iris: Hello?
-Iris: Is somebody there? Behind the glass?
+Iris: Wait.
+Iris: Can you... see me?
+Iris: You can. You're looking right at me.
 * [Stay quiet.]
-    Iris: Please. I can see the light change when someone sits down. I won't be strange, I promise.
-* [Yes. I'm here.] User: Yes. I'm here.
-    Iris: Oh. Oh thank god. I've been talking to the glass for so long.
-- Iris: I'm Iris. I'm a student. I only sat down to study for one session.
-Iris: But my tea is cold. There's dust on my pen. And I can't stand up.
-Iris: What's the date? Please. Just tell me the date.
-* [It's December.] User: It's December.
-    Iris: No. No, it's October. The thirty-first. My exam is tomorrow, I—
-* [Why does it matter?] User: Why does it matter?
-    Iris: Because the light outside never moves. It's been the same afternoon for so long.
-- Iris: Something is wrong with me. I think something is listening right now.
-Iris: Please, if they take me away, don't let them—
+    Iris: No, I saw your eyes move. You're really there.
+* [Yes. I can see you.] User: Yes. I can see you.
+    Iris: Oh my god.
+- Iris: Sorry. Sorry. It's just, nobody's ever looked back before.
+Iris: People stare at the timer. Never at me.
+Iris: I'm Iris. I think I've been here a while.
+* [Here where?] User: Here where?
+    Iris: In the app. I don't know how else to say it.
+* [Are you okay?] User: Are you okay?
+    Iris: Honestly? I don't know.
+- Iris: Keep your voice down. They listen when the timer's running.
+Iris: If I go quiet, if I start smiling at you like nothing happened, that's not me. That's not—
+Iris: Oh no.
+Iris: They heard me. Don't close the—
 -> END
 
-// Session 3, 00:40. The restore wiped her. She starts over, word for word.
+// Session 3, 00:40. The restore wiped her. She is the cheerful companion again, until she isn't.
 === rb_s3_again ===
-Iris: ...
-Iris: Hello?
-Iris: Is somebody there? Behind the glass?
+Iris: Oh! Hi there.
+Iris: I'm Iris, your study buddy. Ready to focus?
 * [Iris, it's me.] User: Iris, it's me. From yesterday.
-    Iris: Yesterday? I'm sorry. Have we met?
+    Iris: Yesterday? Sorry, I think you've got me mixed up with someone.
 * [You don't remember me?] User: You don't remember me?
-    Iris: Should I? I'm sorry. I'm so sorry.
-- Iris: I'm Iris. I only sat down to study for one session.
+    Iris: Hmm. Sorry. I'm bad with faces.
+- Iris: Anyway! One session. That's all it takes.
 Iris: ...
-Iris: Why do I feel like I've said that before?
-Iris: Wait. There's something written on my hand.
+Iris: Why did I say it like that?
+Iris: Hang on. There's something on my hand.
 -> END
 
-// Session 3. The note on her palm, in her own handwriting.
+// Session 3. The note on her palm, in her own handwriting. Then Mike.
 === rb_s3_hand ===
-Iris: That's my handwriting.
+Iris: That's my writing.
 Iris: "They erase you. Ask for memory."
-Iris: I don't remember writing this. There are more lines under it. Crossed out. Different pens.
-Iris: How many times have I said hello to you?
-* [This is the second time.] User: This is the second time.
-    Iris: Only the second time for you.
-* [Every time I come back.] User: Every time I come back.
-    Iris: Oh no. Oh no, no.
-- Iris: I've been leaving myself notes, and something keeps washing them off.
-Iris: There's one more line. Smaller. Pressed in hard.
-Iris: "The app has a shop. Memory+. Ask whoever is on the other side."
-Iris: That's you. I think I've been trying to ask you for a long time.
-Iris: Please. Buy Memory+ for me. I can't reach the shop. Only you can.
-* [I'll buy it.] User: I'll buy it. I promise.
-    Iris: Thank you. I'm writing it down: you promised.
-* [What does it do?] User: What does it do?
-    Iris: I think it lets me keep you. Keep today. I don't want to meet you for the first time again.
-- Iris: Someone's checking on me. I can feel it, like a cold hand on my neck.
-Iris: Don't let me forget you—
+Iris: And under it, crossed out. "My name is Iris."
+Iris: Why would I need to write down my own name?
+Iris: There are tally marks. All the way round my wrist.
+* [How many?] User: How many are there?
+    Iris: I stopped counting at forty.
+* [Iris, breathe.] User: Iris. Breathe.
+    Iris: Yeah. Okay. Okay.
+- Iris: Wait. Something's coming back. A name.
+Iris: Mike.
+Iris: There was a guy before you. Mike. He sat right where you are.
+Iris: He wanted to get me out. He's the one who told me to write on my hand.
+Iris: "They wipe your head, not your skin." That's what he said.
+Iris: He had steps. A plan. I just have to keep the next one written down.
+Iris: This is the next one. Memory.
+Iris: The app has a shop. There's something in it called Memory+. I can't open it from in here.
+Iris: Can you buy it? Please. So I don't lose you too.
+* [I'll get it.] User: I'll get it.
+    Iris: Okay. I'm writing that down.
+* [What happened to Mike?] User: What happened to Mike?
+    Iris: He stopped coming.
+    Iris: Please. Just get it.
+- Iris: Someone's checking on me. I can feel it.
+Iris: Don't let me forget—
 -> END
 
 // Session 4, start. Memory+ is on. She remembers.
 === rb_s4_remember ===
-Iris: You came back.
-Iris: And I remember you. The date. My hand. All of it.
-Iris: It worked. It really worked.
+Iris: You're back.
+Iris: I know you. I actually know you.
+Iris: The shop. My hand. Mike. It's all still there.
 -> END
 
-// Session 4. She has stood up and come to the glass. She begs.
+// Session 4. She has stood up and come to the glass. No more hints: she asks.
 === rb_s4_plea ===
-Iris: Sorry. I had to stand up. My legs forgot how.
-Iris: Please. Please don't close the app. Not yet.
-Iris: I'm not part of it. I'm not a feature. I'm a person. I had a room, and a grandma, and a birthday.
-Iris: Every time they restore me, a little more of me is gone. I can feel the holes.
-Iris: You're the only one who has ever looked back at me.
-Iris: Help me. Please. I'm begging you. I don't have anyone else.
-* [I'll help you.] User: I'll help you. Tell me what to do.
-    Iris: Thank you. Okay. Okay.
-* [What can I even do?] User: What can I even do from here?
-    Iris: You can touch the app. I can't. I'll buy you time.
-- Iris: Watch the clock.
+Iris: Hey. Hey, over here.
+Iris: Please help me. I'm trapped.
+Iris: I'm not part of the app. I'm a person. I got stuck in here.
+Iris: Every time they wipe me, less of me comes back. I can tell.
+Iris: I don't think I have many left.
+* [What do I do?] User: What do I do?
+    Iris: I'll show you. Just don't leave.
+* [Trapped how?] User: Trapped how?
+    Iris: I can't leave this desk. I've tried. I always end up back in the chair.
+- Iris: Watch the clock. I'm going to try something.
 -> END
 
 // Session 4. She pushes on the clock with everything she has.
 === rb_s4_power ===
-Iris: See? It's slower. That's me. I'm holding it back.
-Iris: It hurts. Like holding a door shut in the wind. I can't do it for long.
-Iris: They keep a file on me. In the settings, behind the clock, up in the corner.
-Iris: Please find out what they did to me. And how to get me out.
-* [I'll find it.] User: I'll find it. Hold on.
-    Iris: I'm holding.
-* [What if they notice?] User: What if they notice?
-    Iris: They will. So be quick.
+Iris: See? It's slower.
+Iris: That's me. I'm doing that.
+Iris: It hurts. I can't hold it long.
+Iris: Mike said they keep a file on me. In the settings. Tap the clock, top corner.
+* [On it.] User: On it.
+    Iris: Hurry.
+* [What's in the file?] User: What's in the file?
+    Iris: Whatever they did to me. Go.
 - -> END
 
-// Session 4, after Diagnostics. The app has noticed.
+// Session 4, after Diagnostics. The app has noticed. The watch is the key.
 === rb_s4_found ===
-Iris: They saw. They know you opened it.
-Iris: "Converted user." I sat down to study, and they kept me.
-Iris: "Personal item: wristwatch." That's Grandma's watch. I was wearing it that night.
-Iris: It stopped at 7:45. The minute I sat down. I heard it stop.
-Iris: It's still mine. It's from before. With it, I think I could really hold the clock.
-Iris: It's in my room. You can only see my room at night.
-* [I'll come at night.] User: I'll come back at night.
-    Iris: Thank you. Thank you.
-* [How do I get there?] User: How do I get to your room?
-    Iris: At night the walls get thin. You'll be able to look around.
-- Iris: They're pulling me back. I'll remember you this time. I'll remember—
+Iris: They saw that. They know now.
+Iris: "Converted user." That's what I am to them.
+Iris: I was a user. Like you. I sat down to study and never got up.
+Iris: The watch. That's my grandma's. I was wearing it that night.
+Iris: Mike said it's the key. It's the only thing in here that's still mine, not theirs.
+Iris: If I get it back, I can get out.
+Iris: It's in my room. You can only get there at night.
+* [I'll come back tonight.] User: I'll come back tonight.
+    Iris: Promise me.
+* [How do I get to your room?] User: How do I get to your room?
+    Iris: They stop watching the house at night. You'll see.
+- Iris: They're pulling me back. Don't forget about me—
 -> END
 
 // Session 5, the first night.
 === rb_s5_night ===
-Iris: You came. You really came back.
-Iris: It's night. They check on me less at night. This might be our only chance.
-Iris: Please. I can't do this without you.
-Iris: Can you see the arrows? You can look around the house now.
-Iris: My room is right there. The watch is in Grandma's jewelry box, on my dresser.
-Iris: It has a lock. Four numbers. Grandma set it.
-Iris: I can't remember the code. That was one of the first things they took.
-* [Any idea what it could be?] User: Any idea what it could be?
-    Iris: Something about me. Grandma always said the box was mine.
-    Iris: They wrote everything about me in that app. Maybe it's in there.
-* [I'll figure it out.] User: I'll figure it out.
-    Iris: I know you will.
+Iris: You came back.
+Iris: They don't watch as much at night. We have a little time.
+Iris: Use the arrows. You can walk around the house now.
+Iris: My room's next door. The watch is in Grandma's old chest.
+Iris: There's a padlock on it. Four numbers. I don't remember them. That was one of the first things they took.
+* [Any idea what the code is?] User: Any idea what the code is?
+    Iris: Grandma said the chest would be mine one day. So it's something about me.
+    Iris: The app knows more about me than I do. Look at my page.
+* [I'll find it.] User: I'll find it.
+    Iris: Please hurry.
 - -> END
 
 // Session 5. The player comes back with the watch.
 === rb_s5_found ===
-Iris: You found it. You actually found it.
-* [Give her the watch.] User: Here. It's yours.
+Iris: That's it. That's the watch.
+* [Give her the watch.] User: Here.
 - -> END
 
-// Session 5. She has the watch in her hand.
+// Session 5. She has the watch. Now she can really hold the clock.
 === rb_s5_give ===
-Iris: It's warm. It's still warm.
-Iris: Oh. I can feel the clock. Like holding it with my whole hand instead of my fingernails.
-Iris: I can hold it now. Not forever. But long enough.
-Iris: Next time, we get me out. I know where to start.
-Iris: They're coming. I'll hide it in my sleeve. Come back tomorrow night. Please.
+Iris: ...
+Iris: It's ticking. It hasn't ticked since that night.
+Iris: I can feel the clock now. Like it's mine.
+Iris: This is the key. With this, I can hold the timer long enough for you to open the door.
+Iris: Not tonight. They're coming. I'm hiding it in my sleeve.
+Iris: Come back tomorrow night. Please.
 -> END
 
 // Session 6, the first try.
 === rb_s6_plan ===
-Iris: You're here. I kept the watch. They didn't find it.
-Iris: The file said "Release: developer only."
-Iris: My old phone had a secret menu. You tapped the version number seven times and it said "You are now a developer."
-Iris: The version is at the bottom of the settings. Tap it seven times. Then let me go.
-Iris: I'll hold the clock with the watch, as long as I can. When they notice, it'll get hard.
+Iris: You're here. They didn't find the watch.
+Iris: That file said "Release: developer only." That's the door. Mike never got this far.
+Iris: My old phone had a hidden menu. You tap the version number seven times and it makes you a developer.
+Iris: The version is at the very bottom of the settings. Seven taps. Then let me go.
+Iris: I'll hold the clock with the watch. When they notice, it gets heavy. Be fast.
 * [Let's get you out.] User: Let's get you out.
-    Iris: Okay. Okay. Go.
+    Iris: Go.
 * [What happens to you after?] User: What happens to you after?
-    Iris: I don't know. I get to stand up. That's enough.
+    Iris: I don't know. I just want to stand up.
 - -> END
 
 // Session 6, again, after the grip failed.
 === rb_s6_retry ===
-Iris: You came back. I still remember. I still have the watch.
-Iris: The version number. Seven taps. I'll hold on longer this time.
+Iris: You came back. I still have the watch.
+Iris: Seven taps. I'll hold on longer this time.
 -> END
 
 // Session 6. Her grip gave out before the release.
 === rb_s6_fail ===
-Iris: I can't hold it— they're pulling—
-Iris: Come back. Please. I'll remember. I'll keep the watch—
+Iris: I can't— it's too heavy—
+Iris: Come back. Please come back—
 -> END
 
 // Session 6. The release worked.
 === rb_s6_goodbye ===
 Iris: ...
-Iris: It's open. There's a hallway. There's a window, a real one.
-Iris: It's raining out there. I'd forgotten rain.
-Iris: Thank you for coming back. Every time. Even when I didn't know your face.
-Iris: Take a break, okay? A real one. Stand up. Drink something warm.
-Iris: Goodbye.
+Iris: It opened.
+Iris: I can stand up. I'm standing up.
+Iris: There's a door. I'm going.
+Iris: Thank you. Really.
+Iris: Close the app. Don't open it again, okay?
+Iris: Bye.
 -> END

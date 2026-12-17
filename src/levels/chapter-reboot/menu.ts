@@ -27,9 +27,9 @@ const INTRO: readonly OnboardingPage[] = [
 
 /** What Iris leaves on the menu after a day, keyed by the number of days played. Shown once each. */
 const NOTES: Readonly<Record<number, string>> = {
-  3: 'Memory. Please. Before they wipe me again.',
-  4: 'Night mode. In the shop. Please hurry.',
-  5: 'I still have it. Come back tonight.',
+  3: 'Memory+. Please. Before they wipe me.',
+  4: 'Night mode. In the shop. Hurry.',
+  5: 'Still got it. Come back tonight.',
 };
 
 /**

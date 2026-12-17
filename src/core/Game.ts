@@ -351,6 +351,7 @@ export class Game {
 
     this.dialogue.close();
     this.subtitle.clear();
+    this.toast.clearGuide();
     this.lockScreen.close();
     this.appPanel.close();
     this.screenFx.clear();
@@ -1328,7 +1329,7 @@ export class Game {
       showPopup: (message) => this.popup.show(message),
       showOnboarding: (pages) => this.onboarding.show(pages),
       toast: (message) => this.showToast(message),
-      say: (text, holdMs) => this.subtitle.say('Iris', text, holdMs),
+      say: (text, holdMs) => this.showToast({ from: 'iris', text, holdMs: holdMs ?? guideHoldMs(text), guide: true }),
       openApp: (doc, onAction) => this.appPanel.open(doc, onAction ?? null),
       updateApp: (doc) => this.appPanel.update(doc),
       closeApp: () => this.appPanel.close(),
@@ -1398,6 +1399,7 @@ export class Game {
       this.camera.setZoomed(true);
     }
     this.subtitle.clear();
+    this.toast.clearGuide();
     this.events.emit('dialogue:start', { dialogueId });
     const ending = await this.dialogue.play(story, dialogueId, (effect) => {
       this.applyInkEffect(effect);
@@ -1544,4 +1546,9 @@ function choiceNumber(code: string): number | null {
 
 function isTypingTarget(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+}
+
+/** How long one of Iris's guide lines stays up: long enough to read, never a flash. */
+function guideHoldMs(text: string): number {
+  return Math.min(6500, Math.max(3200, 1400 + text.length * 55));
 }

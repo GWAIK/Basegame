@@ -13,3 +13,6 @@ export const TIMER_CONFIG = {
 export const TIMER_DRAIN_COLOR = '#e10600';
 /** Milliseconds per shown second during that rush. */
 export const TIMER_DRAIN_STEP_MS = 90;
+
+/** Yellow digits while Iris holds or slows the clock: she controls the time. */
+export const TIMER_IRIS_COLOR = '#ffe14d';

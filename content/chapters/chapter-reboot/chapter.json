@@ -22,7 +22,7 @@
       "gates": [
         {
           "requires": { "item.night-mode": true },
-          "message": "Iris is resting. Night mode lets you focus after dark. Find it in the shop."
+          "message": "This session is under maintenance due to a malfunction. We apologize for the inconvenience. Night mode sessions remain available (see Shop)."
         }
       ]
     },

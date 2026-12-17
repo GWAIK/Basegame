@@ -1,6 +1,6 @@
 import type { PopupMessage } from '../../popup/Popup';
 import type { LevelScriptFactory } from '../LevelScript';
-import { ART, Beats, CLOCK_HINT, clockRunsOut, HOLD_LABEL, KEY, onClock, SOUND, sessionReport } from './common';
+import { ART, Beats, CLOCK_HINT, clockRunsOut, KEY, onClock, SOUND, sessionReport } from './common';
 import { DEVELOPER_TAPS, RELEASE_ACTION, settingsApp, VERSION_ACTION } from './settingsApp';
 
 type Phase = 'intro' | 'work' | 'release' | 'fail' | 'free';
@@ -78,7 +78,7 @@ export const session6: LevelScriptFactory = (ctx) => {
       drain = NOTICED_DRAIN;
       ctx.playSound(SOUND.glitch, 0.3);
       ctx.shake(5, 220);
-      ctx.say('They felt that. It’s getting heavy. Keep going.');
+      ctx.say('They felt that. Keep going.');
       return;
     }
     if (action === RELEASE_ACTION) {
@@ -104,7 +104,7 @@ export const session6: LevelScriptFactory = (ctx) => {
     struggle();
     ctx.playAmbience(SOUND.riseup, 0.8, 2);
     ctx.toast({ text: 'Release blocked. Restoring your companion…', holdMs: 2400, replace: true });
-    ctx.say('No— I’m holding the door. Don’t let go.', 3000);
+    ctx.say('No no no. Don’t stop. I’ve got it.', 3000);
     await ctx.fx.rollback({ label: 'Releasing iris.v…', tone: 'error', durationMs: FIGHT_MS });
     if (!ctx.isHere() || phase !== 'release') {
       return;
@@ -171,7 +171,7 @@ export const session6: LevelScriptFactory = (ctx) => {
     }
     ctx.playAmbience(SOUND.room, 0.5, 3);
     await ctx.fx.fadeBlack(1, 350);
-    await ctx.scene?.replaceBackground(ART.watchNight, 'cover');
+    await ctx.scene?.replaceBackground(ART.clockSmile, 'cover');
     await ctx.fx.fadeBlack(0, 500);
     await ctx.playDialogue(tries > 0 ? 'rb_s6_retry' : 'rb_s6_plan');
     if (!ctx.isHere()) {
@@ -188,12 +188,12 @@ export const session6: LevelScriptFactory = (ctx) => {
     }
     phase = 'work';
     ctx.timer.setColor(CLOCK_HINT);
-    ctx.fx.setHold(1, HOLD_LABEL);
+    ctx.fx.setHold(1);
   };
 
   return {
     start() {
-      void ctx.preload([ART.watchNight, ...ART.powerNight, ART.nightEmpty, ART.nightStudy]);
+      void ctx.preload([ART.clockSmile, ...ART.powerNight, ART.nightEmpty, ART.nightStudy]);
       void begin();
     },
 
@@ -212,11 +212,15 @@ export const session6: LevelScriptFactory = (ctx) => {
         warned = 2;
         struggle();
         ctx.shake(10, 380);
-        ctx.say('I can’t… it’s slipping. Hurry. Please.');
+        ctx.say('It’s slipping. Hurry.');
       }
       if (grip <= 0) {
         void fail();
       }
+    },
+
+    hoverAt(x, y) {
+      return phase === 'work' && onClock(ctx, x, y);
     },
 
     pointerDown(x, y) {

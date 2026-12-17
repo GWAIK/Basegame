@@ -1,5 +1,6 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { TIMER_CONFIG } from '../timer/TimerConfig';
 import { COLOR, CSS, OUTLINE, RADIUS } from '../theme/palette';
 
 /**
@@ -17,11 +18,17 @@ export interface ToastMessage {
   holdMs?: number;
   /** Swaps out the card on screen and drops the queue, for a counter that updates on each tap. */
   replace?: boolean;
+  /**
+   * A guide line from Iris (ctx.say): a newer one takes the place of the one on screen,
+   * and clearGuide() drops them when a dialogue or a new level starts. Other cards are left alone.
+   */
+  guide?: boolean;
 }
 
 interface Pending {
   message: Required<Pick<ToastMessage, 'from' | 'title' | 'text' | 'holdMs'>>;
   icon: Texture | null;
+  guide: boolean;
 }
 
 const APP_NAME = 'Focus Together';
@@ -57,8 +64,16 @@ export class Toast {
 
   show(message: ToastMessage, icon: Texture | null = null): void {
     const from = message.from ?? 'app';
+    const guide = message.guide ?? false;
     if (message.replace) {
       this.queue.length = 0;
+    } else if (guide) {
+      // Only the newest guide line matters: drop the waiting ones.
+      for (let i = this.queue.length - 1; i >= 0; i -= 1) {
+        if (this.queue[i].guide) {
+          this.queue.splice(i, 1);
+        }
+      }
     }
     this.queue.push({
       message: {
@@ -68,14 +83,27 @@ export class Toast {
         holdMs: message.holdMs ?? DEFAULT_HOLD_MS,
       },
       icon,
+      guide,
     });
     if (!this.current) {
       this.next();
-    } else if (message.replace) {
+    } else if (message.replace || (guide && this.current.guide)) {
       // Skip the slide-in: the new text takes the place of the old one at once.
       this.next();
       this.elapsed = SLIDE_MS;
       this.update(0);
+    }
+  }
+
+  /** Drops Iris's guide lines, on screen or waiting. Story notifications stay. */
+  clearGuide(): void {
+    for (let i = this.queue.length - 1; i >= 0; i -= 1) {
+      if (this.queue[i].guide) {
+        this.queue.splice(i, 1);
+      }
+    }
+    if (this.current?.guide) {
+      this.next();
     }
   }
 
@@ -138,7 +166,10 @@ export class Toast {
     const keepY = this.card?.y;
     this.dropCard();
     const style = STYLES[current.message.from];
-    const scale = Math.min(1, (this.side - 40) / WIDTH);
+    // Left of the clock, never over it: the clock is often what Iris is pointing at.
+    const margin = Math.round(this.side * 0.035);
+    const room = this.side - margin - (TIMER_CONFIG.right + TIMER_CONFIG.size * 3.3) - margin;
+    const scale = Math.min(1, room / WIDTH);
     const card = new Container();
     const pad = 16;
     const iconSize = 40;
@@ -193,7 +224,7 @@ export class Toast {
     card.addChild(title, when, body);
 
     card.scale.set(scale);
-    card.x = (this.side - WIDTH * scale) / 2;
+    card.x = margin;
     card.y = keepY ?? -height;
     this.card = card;
     this.root.addChild(card);

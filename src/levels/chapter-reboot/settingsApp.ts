@@ -2,7 +2,7 @@ import type { AppDoc, AppRow } from '../../app/AppPanel';
 
 /** The Diagnostics PIN: the day Iris sat down, Oct 31. It sits at the bottom of the history. */
 export const DIAGNOSTICS_PIN = '1031';
-/** The jewelry box: Iris's birthday, Apr 17. It sits on her page in the settings. */
+/** Grandma's chest: Iris's birthday, Apr 17. It sits on her page in the settings. */
 export const BOX_CODE = [0, 4, 1, 7] as const;
 /** Taps on the version line that make the player a developer. */
 export const DEVELOPER_TAPS = 7;
@@ -63,7 +63,7 @@ export function settingsApp(options: SettingsOptions): AppDoc {
           { kind: 'section', text: 'Companion' },
           { kind: 'info', label: 'Status', value: 'Focused', tone: 'good' },
           { kind: 'info', label: 'Full name', value: 'Iris V.' },
-          // Highlighted: the clue for this session's lock (session 4 the PIN, from 5 the jewelry box).
+          // Highlighted: the clue for this session's lock (session 4 the PIN, from 5 the chest).
           { kind: 'info', label: 'Date of birth', value: 'Apr 17, 2001', clue: options.session >= 5 },
           { kind: 'info', label: 'Companion since', value: 'Oct 31, 2019', clue: options.session === 4 },
           { kind: 'info', label: 'Restorations', value: '46', tone: 'alert' },

@@ -8,7 +8,7 @@
   },
   "locks": {
     "box": {
-      "title": "Jewelry box",
+      "title": "Grandma’s chest",
       "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
       "combination": [0, 4, 1, 7],
       "panel": "/shared/ui/lock-panel.webp",

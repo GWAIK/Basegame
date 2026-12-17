@@ -25,10 +25,14 @@ export const ART = {
   /** She stood up and reaches for the screen, begging for help. */
   glass: `${SCENES}/day-approach.webp`,
   glassNight: `${SCENES}/night-approach.webp`,
-  /** At the glass, holding Grandma's watch up. Square, fit cover. */
-  watchNight: '/chapters/chapter-reboot/art/iris-watch-night.webp',
-  /** Her bedroom, with the jewelry box on the dresser. Square, fit cover. */
-  bedroom: '/chapters/chapter-reboot/art/bedroom-night.webp',
+  /** She has just been given Grandma's watch and holds it to her chest. */
+  clockHand: `${SCENES}/night-clock-hand.webp`,
+  /** Still holding the watch, she looks at the player and smiles. */
+  clockSmile: `${SCENES}/night-clock-smile.webp`,
+  /** Her room, with Grandma's padlocked chest against the wall. Square, fit cover. */
+  chest: '/chapters/chapter-reboot/art/chest-closed.webp',
+  /** The same room once the padlock is open: the lid is up. */
+  chestOpen: '/chapters/chapter-reboot/art/chest-open.webp',
   nightStudy: `${SCENES}/night-neutral.webp`,
   nightEmpty: '/chapters/chapter-reboot/art/night-empty.webp',
 } as const;
@@ -48,7 +52,7 @@ export const KEY = {
   touches: 'rb.touches',
   /** Diagnostics were opened in session 4. */
   diagnostics: 'rb.diagnostics',
-  /** The jewelry box lock was opened in session 5 (set by the lock's onSolved). */
+  /** The chest padlock was opened in session 5 (set by the lock's onSolved). */
   watch: 'rb.watch',
   /** Failed releases in session 6. */
   tries: 'rb.tries',
@@ -60,8 +64,6 @@ export const KEY = {
   intro: 'rb.intro',
 } as const;
 
-/** Label of the gauge under the clock. */
-export const HOLD_LABEL = 'Iris is holding the clock';
 /** The clock glows this color while it can be tapped: the clickable yellow. */
 export const CLOCK_HINT = CSS.action;
 
@@ -112,7 +114,7 @@ export class WeakHold {
     this.strained = false;
     this.ctx.timer.setStep(this.stepMS);
     this.ctx.timer.resume();
-    this.ctx.fx.setHold(1, HOLD_LABEL);
+    this.ctx.fx.setHold(1);
   }
 
   stop(): void {

@@ -43,26 +43,13 @@ export class ScreenFx {
   /** Iris's grip on the clock, under the digits. Null hides it. */
   private readonly hold = new Container({ label: 'hold-gauge' });
   private readonly holdBar = new Graphics();
-  private readonly holdLabel: Text;
   private holdFraction: number | null = null;
   private holdShown = 0;
   private holdPulse = 0;
 
   constructor() {
     this.root.eventMode = 'none';
-    this.holdLabel = new Text({
-      text: '',
-      anchor: { x: 1, y: 0 },
-      style: {
-        fill: '#f4f1ea',
-        fontFamily: GAME_FONTS.mono,
-        fontWeight: '600',
-        fontSize: 13,
-        letterSpacing: 1,
-        dropShadow: { color: 0x000000, alpha: 0.7, blur: 4, distance: 0 },
-      },
-    });
-    this.hold.addChild(this.holdBar, this.holdLabel);
+    this.hold.addChild(this.holdBar);
     this.hold.visible = false;
     this.root.addChild(this.hold, this.black);
   }
@@ -75,9 +62,9 @@ export class ScreenFx {
 
   /**
    * The gauge under the clock while Iris holds it. 1 is a full grip, 0 is gone.
-   * Null hides it. The bar eases toward the new value.
+   * Null hides it. The bar eases toward the new value. Just a bar: no words.
    */
-  setHold(fraction: number | null, label?: string): void {
+  setHold(fraction: number | null): void {
     if (fraction === null) {
       this.holdFraction = null;
       this.hold.visible = false;
@@ -87,9 +74,6 @@ export class ScreenFx {
       this.holdShown = fraction;
     }
     this.holdFraction = Math.min(1, Math.max(0, fraction));
-    if (label !== undefined) {
-      this.holdLabel.text = label.toUpperCase();
-    }
     this.hold.visible = true;
     this.drawHold();
   }
@@ -301,14 +285,12 @@ export class ScreenFx {
     }
     const width = Math.min(240, this.side * 0.3);
     const right = this.side - TIMER_CONFIG.right;
-    const top = TIMER_CONFIG.top + TIMER_CONFIG.size + 14;
+    const top = TIMER_CONFIG.top + TIMER_CONFIG.size + 6;
     const low = this.holdShown < 0.25;
     // A weak grip flickers.
     const flicker = low ? 0.55 + 0.45 * Math.abs(Math.sin(this.holdPulse / 90)) : 1;
-    this.holdLabel.position.set(right, top);
-    this.holdLabel.style.fill = low ? '#ff8a80' : '#f4f1ea';
     this.holdBar.clear();
-    const barY = top + 22;
+    const barY = top;
     this.holdBar.roundRect(right - width, barY, width, 10, 5).fill({ color: 0x000000, alpha: 0.55 });
     this.holdBar
       .roundRect(right - width + 2, barY + 2, Math.max(0, (width - 4) * this.holdShown), 6, 3)

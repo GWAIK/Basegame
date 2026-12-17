@@ -137,7 +137,7 @@ export class Toast {
       shown = 1 - ease((t - SLIDE_MS - current.message.holdMs) / SLIDE_MS);
     }
     const height = this.card.height;
-    this.card.y = -height + (height + this.side * 0.035) * shown;
+    this.card.y = -height + (height + restY()) * shown;
     this.card.alpha = Math.min(1, shown * 1.4);
     if (t >= total) {
       this.next();
@@ -166,10 +166,7 @@ export class Toast {
     const keepY = this.card?.y;
     this.dropCard();
     const style = STYLES[current.message.from];
-    // Left of the clock, never over it: the clock is often what Iris is pointing at.
-    const margin = Math.round(this.side * 0.035);
-    const room = this.side - margin - (TIMER_CONFIG.right + TIMER_CONFIG.size * 3.3) - margin;
-    const scale = Math.min(1, room / WIDTH);
+    const scale = Math.min(1, (this.side - 40) / WIDTH);
     const card = new Container();
     const pad = 16;
     const iconSize = 40;
@@ -224,7 +221,7 @@ export class Toast {
     card.addChild(title, when, body);
 
     card.scale.set(scale);
-    card.x = margin;
+    card.x = (this.side - WIDTH * scale) / 2;
     card.y = keepY ?? -height;
     this.card = card;
     this.root.addChild(card);
@@ -250,4 +247,12 @@ function appIcon(x: number, y: number, size: number, color: number): Graphics {
 function ease(value: number): number {
   const t = Math.min(1, Math.max(0, value));
   return 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
+/**
+ * Where a card rests: centered, just under the clock and Iris's grip bar,
+ * so it never hides the clock she keeps pointing at.
+ */
+function restY(): number {
+  return TIMER_CONFIG.top + TIMER_CONFIG.size + 30;
 }

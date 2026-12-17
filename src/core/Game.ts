@@ -27,7 +27,7 @@ import { meetsAll } from '../state/conditions';
 import { GameState } from '../state/GameState';
 import { bindInkState } from '../state/inkBridge';
 import { LevelTimer } from '../timer/LevelTimer';
-import { LEVEL_SCRIPTS } from '../levels/registry';
+import { DEV_PRESETS, LEVEL_SCRIPTS } from '../levels/registry';
 import type { LevelContext, LevelScript, SideArrow } from '../levels/LevelScript';
 import { LoadingScreen } from '../load/LoadingScreen';
 import { LookTransition } from '../hud/LookTransition';
@@ -123,6 +123,10 @@ export class Game {
   private keepTimer = false;
   /** The minute ran out. Fade, narrate, then leave for the menu. */
   private sessionEnding = false;
+  /** The next goTo() starts the level script again even if the level is already open. */
+  private restartScript = false;
+  /** Counts level script starts, so an old run can tell it is no longer the live one. */
+  private scriptRun = 0;
   /** The script of the level being played, made fresh on each visit. */
   private levelScript: { levelId: string; script: LevelScript } | null = null;
   private dialogueToken = 0;
@@ -262,9 +266,13 @@ export class Game {
     if (!requested) {
       await this.playChapterIntro();
     }
-    const level = requested ?? this.content.level('menu') ?? this.content.firstLevel;
-    if (level) {
-      await this.goTo(level.id);
+    if (requested) {
+      await this.devJump(requested.id);
+    } else {
+      const level = this.content.level('menu') ?? this.content.firstLevel;
+      if (level) {
+        await this.goTo(level.id);
+      }
     }
     this.focusScreen.close();
   }
@@ -311,6 +319,8 @@ export class Game {
     const previousLevelId = this.currentLocation?.levelId ?? null;
     const keepTimer = this.keepTimer;
     this.keepTimer = false;
+    const restart = this.restartScript;
+    this.restartScript = false;
     const level = this.content.level(levelId);
     if (!level) {
       console.warn(`Level "${levelId}" not found`);
@@ -366,7 +376,7 @@ export class Game {
     this.camera.setLocked(level.id === 'menu');
     if (keepTimer) {
       this.levelTimer.setVisible(false);
-    } else if (previousLevelId !== level.id) {
+    } else if (previousLevelId !== level.id || restart) {
       this.levelTimer.enter(level.timer);
       this.startLevelScript(level);
       startingScript = true;
@@ -393,6 +403,68 @@ export class Game {
     if (startingScript) {
       this.activeScript()?.start?.();
     }
+  }
+
+  /**
+   * Dev tools only (editor dock, ?level=). Opens a level as if the player had just reached it:
+   * the day count, the shop items its gates ask for, and the chapter's story flags are set to match,
+   * and anything that level or a later one wrote is wiped. Without this, finishing a jumped-to
+   * session would count from the old day and the next Start Focus would open the wrong one.
+   * Any ending in progress (fade, report, popups) is dropped and the level script starts fresh.
+   */
+  async devJump(levelId: string): Promise<void> {
+    const level = this.content.level(levelId);
+    if (!level) {
+      console.warn(`Level "${levelId}" not found`);
+      return;
+    }
+    this.focusToken += 1;
+    this.actionToken += 1;
+    this.sessionEnding = false;
+    this.setPaused(false);
+    while (this.popup.isOpen) {
+      this.popup.dismiss();
+    }
+    this.toast.clear();
+    this.focusScreen.close();
+    this.screenFx.clear();
+    this.applyDevPreset(level.id);
+    this.restartScript = true;
+    await this.goTo(level.id);
+  }
+
+  private applyDevPreset(levelId: string): void {
+    const chapter = this.content.chapters.find((entry) => entry.levels.some((step) => step.levelId === levelId));
+    if (!chapter) {
+      return;
+    }
+    const index = chapter.levels.findIndex((step) => step.levelId === levelId);
+    this.state.set('chapter', chapter.id);
+    this.state.set(`day.${chapter.id}`, index);
+    chapter.levels.forEach((step, position) => {
+      if (position >= index) {
+        this.state.deletePrefix(`trigger.${step.levelId}/`);
+        this.state.deletePrefix(`lock.${step.levelId}/`);
+      }
+      for (const gate of step.gates) {
+        for (const requirement of gate.requires) {
+          if (position <= index) {
+            // A gate already passed: make it true.
+            if (requirement.op === '==' || requirement.op === '>=' || requirement.op === '<=') {
+              this.state.set(requirement.key, requirement.value);
+            } else if (requirement.op === '!=' && this.state.get(requirement.key) === requirement.value) {
+              this.state.delete(requirement.key);
+            }
+          } else if (requirement.key.startsWith('item.') && requirement.op === '==' && requirement.value === true) {
+            // A purchase the story asks for later: not bought yet.
+            this.state.delete(requirement.key);
+          }
+        }
+      }
+    });
+    // Enough coins for what the story asks the player to buy next.
+    this.state.set('coins', Math.max(this.wallet.coins, index * DAY_COINS));
+    DEV_PRESETS[chapter.id]?.(this.state, index);
   }
 
   private async toggleFullscreen(): Promise<void> {
@@ -1292,7 +1364,8 @@ export class Game {
 
   private startLevelScript(level: LevelDef): void {
     const create = LEVEL_SCRIPTS[level.id];
-    this.levelScript = create ? { levelId: level.id, script: create(this.levelContext(level.id)) } : null;
+    const run = ++this.scriptRun;
+    this.levelScript = create ? { levelId: level.id, script: create(this.levelContext(level.id, run)) } : null;
   }
 
   /** The script only hears the game while the player is in its level. */
@@ -1301,8 +1374,10 @@ export class Game {
     return active && this.currentLocation?.levelId === active.levelId ? active.script : null;
   }
 
-  private levelContext(levelId: string): LevelContext {
+  private levelContext(levelId: string, run: number): LevelContext {
     const game = this;
+    /** A script left behind by a restart of the same level must not touch the new run. */
+    const here = () => game.currentLocation?.levelId === levelId && game.scriptRun === run;
     return {
       content: this.content,
       state: this.state,
@@ -1310,9 +1385,9 @@ export class Game {
       lookTransition: this.lookTransition,
       focusScreen: this.focusScreen,
       get scene() {
-        return game.currentLocation?.levelId === levelId && game.scene instanceof StageScene ? game.scene : null;
+        return here() && game.scene instanceof StageScene ? game.scene : null;
       },
-      isHere: () => this.currentLocation?.levelId === levelId,
+      isHere: here,
       get sessionEnding() {
         return game.sessionEnding;
       },

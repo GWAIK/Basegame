@@ -75,7 +75,7 @@ function renderProgress(game: Game): HTMLElement {
       const name = el('button', 'dock-plan-name', level?.label ?? entry.levelId);
       name.type = 'button';
       name.title = `Open ${entry.levelId} now`;
-      name.addEventListener('click', () => void game.goTo(entry.levelId));
+      name.addEventListener('click', () => void game.devJump(entry.levelId));
       item.append(name);
       if (position === index) {
         item.append(failing.length > 0 ? badge('blocked', 'warn', failing[0].message ?? '') : badge('next', 'good'));

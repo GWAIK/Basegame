@@ -297,7 +297,7 @@ export function createSceneDock(game: Game): { show: () => void; hide: () => voi
   search.addEventListener('input', redrawOutliner);
   levelSelect.addEventListener('change', () => {
     if (!syncing) {
-      void game.goTo(levelSelect.value);
+      void game.devJump(levelSelect.value);
     }
     blurFocus();
   });

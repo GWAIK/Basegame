@@ -7,7 +7,6 @@ import { session2 } from './chapter-reboot/session2';
 import { session3 } from './chapter-reboot/session3';
 import { session4 } from './chapter-reboot/session4';
 import { session5 } from './chapter-reboot/session5';
-import { session6 } from './chapter-reboot/session6';
 import { rebootDevPreset } from './chapter-reboot/devPreset';
 import type { LevelScriptFactory } from './LevelScript';
 import type { GameState } from '../state/GameState';
@@ -25,7 +24,6 @@ export const LEVEL_SCRIPTS: Readonly<Record<string, LevelScriptFactory>> = {
   'chapter-reboot/session-3': session3,
   'chapter-reboot/session-4': session4,
   'chapter-reboot/session-5': session5,
-  'chapter-reboot/session-6': session6,
   // The menu reads the chapter itself, so it stays plain for the others.
   menu: rebootMenu,
 };

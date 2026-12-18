@@ -22,6 +22,8 @@ export interface ShopItem {
   afterDays?: number;
   /** Hidden until this other item is bought. */
   afterItem?: string;
+  /** Hidden until this state flag is set by the story, such as "rb.developer". */
+  afterFlag?: string;
   /**
    * Popup after buying it. The shop closes first, so the player reads it on the menu.
    * Leave it out to stay in the shop.
@@ -49,21 +51,23 @@ export const SHOP_ITEMS: readonly ShopItem[] = [
     kind: 'special',
     chapter: 'chapter-reboot',
     name: 'Memory+',
-    price: 30,
-    afterDays: 3,
+    price: 20,
+    afterDays: 2,
     blurb: 'Your companion remembers every session you share.',
     boughtMessage: 'Memory+ is on. Iris will remember every session you share.',
   },
   {
+    // The beta map that developer mode (session 3) opens.
     id: NIGHT_MODE_ID,
-    kind: 'special',
+    kind: 'map',
     chapter: 'chapter-reboot',
-    name: 'Night mode',
+    name: 'Night (beta)',
     price: 10,
-    afterDays: 4,
+    afterDays: 3,
     afterItem: MEMORY_PLUS_ID,
-    blurb: 'Focus after dark. The house is quieter at night.',
-    boughtMessage: 'Night mode is on. Your next session starts after dark.',
+    afterFlag: 'rb.developer',
+    blurb: 'Beta. The same house, after dark. May be unstable.',
+    boughtMessage: 'Night (beta) is on. Your next session starts after dark.',
   },
   { id: KEY_ID, kind: 'utility', chapter: 'chapter-1', name: 'Key', price: 30, blurb: 'Opens something. You will know what.' },
   { id: 'day-study', kind: 'map', name: 'Day study', price: 0, blurb: 'The room you already know.' },

@@ -341,7 +341,7 @@
         "title": {
           "type": "string",
           "default": "Lock",
-          "description": "Line drawn at the top of the panel."
+          "description": "Names the lock for whoever edits the level. Not drawn: the padlock carries no text."
         },
         "values": {
           "type": "array",
@@ -360,10 +360,6 @@
           "type": "array",
           "items": { "type": ["string", "number"] },
           "description": "Values shown the first time the panel opens, one per wheel. Defaults to the first value on every wheel."
-        },
-        "panel": {
-          "type": "string",
-          "description": "Backdrop image for the panel. Shared art uses /shared/ui/lock-panel.webp. Leave it out for a plain plate."
         },
         "sounds": {
           "type": "object",

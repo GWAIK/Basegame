@@ -5,7 +5,7 @@ import type { GameState } from '../state/GameState';
 
 /** What Start Focus does next. */
 export type FocusPlan =
-  | { kind: 'level'; chapter: ChapterDef; level: LevelDef }
+  | { kind: 'level'; chapter: ChapterDef; level: LevelDef; picker: boolean }
   | { kind: 'blocked'; message: string; glitch: boolean }
   | { kind: 'none' };
 
@@ -56,7 +56,7 @@ export class Progression {
       }
     }
     const level = this.content.level(entry.levelId);
-    return level ? { kind: 'level', chapter, level } : { kind: 'none' };
+    return level ? { kind: 'level', chapter, level, picker: entry.picker } : { kind: 'none' };
   }
 
   /** Records a finished focus day. Returns true the first time the shop unlocks. */

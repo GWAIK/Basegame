@@ -32,6 +32,9 @@ export class Wallet {
     if (item.afterDays !== undefined && item.chapter && this.state.number(`day.${item.chapter}`) < item.afterDays) {
       return false;
     }
+    if (item.afterFlag !== undefined && !this.state.flag(item.afterFlag)) {
+      return false;
+    }
     return item.afterItem === undefined || this.owns(item.afterItem);
   }
 

@@ -159,6 +159,8 @@ export interface ChapterLevelDef {
   levelId: string;
   /** Checked in order. The first one that fails stops Start Focus with its message. */
   gates: readonly ChapterGate[];
+  /** false: Start Focus opens the level at once, with no title card and no timer picker. */
+  picker: boolean;
 }
 
 export interface ChapterDef {

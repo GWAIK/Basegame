@@ -23,6 +23,8 @@ export interface PopupMessage {
   text: string;
   /** No card: the text alone, huge, glitching on black. A click anywhere closes it. */
   glitch?: boolean;
+  /** "error": plays the error sound instead of the popup sound. glitch and alarm cards always do. */
+  tone?: 'error';
   /** A solid red alert card, white type: the app getting angry. Uses title, text and confirm. */
   alarm?: boolean;
   /** Numbered steps under the text. */
@@ -46,6 +48,8 @@ interface Pending {
 export class Popup {
   readonly root = new Container({ label: 'popup' });
   onDismiss: (() => void) | null = null;
+  /** Runs as each card appears, so the game can play its sound. */
+  onPresent: ((message: PopupMessage) => void) | null = null;
 
   private readonly queue: Pending[] = [];
   private current: Pending | null = null;
@@ -165,6 +169,7 @@ export class Popup {
     }
     this.root.visible = true;
     this.draw();
+    this.onPresent?.(next.message);
   }
 
   private hitsButton(x: number, y: number): boolean {

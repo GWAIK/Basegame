@@ -18,13 +18,17 @@ export function rebootDevPreset(state: GameState, index: number): void {
     }
   };
   // index is 0-based: session 3 is index 2.
-  from(3, 'shop.unlocked');
-  from(4, KEY.diagnostics);
-  from(5, KEY.watch);
-  state.delete(KEY.tries);
-  state.delete(KEY.ending);
+  from(2, 'shop.unlocked');
+  from(3, KEY.developer);
+  from(4, KEY.gone);
+  // The watch is found and given within session 4.
+  state.delete(KEY.watch);
   if (index >= 1) {
     state.set(KEY.intro, true);
+    // Asked before session 2: answered by now.
+    if (!state.has('permission.camera')) {
+      state.set('permission.camera', 'allowed');
+    }
     if (!state.has(KEY.touches)) {
       state.set(KEY.touches, 23);
     }

@@ -1,7 +1,7 @@
 import type { PopupMessage } from '../../popup/Popup';
 import type { LevelScriptFactory } from '../LevelScript';
 import { TIMER_DRAIN_COLOR } from '../../timer/TimerConfig';
-import { ART, Beats, flicker, isTouchKey, KEY, SOUND, sessionReport } from './common';
+import { ART, Beats, flicker, isTouchKey, KEY, sessionReport } from './common';
 
 const WELCOME_DELAY_MS = 700;
 /** The second when Iris flickers for everyone, touch or no touch. */
@@ -30,16 +30,21 @@ const POKE_1: PopupMessage = {
 const POKE_2: PopupMessage = {
   eyebrow: 'Focus tip',
   title: 'Good focus means hands off',
-  text: 'Every time you touch this device, your focus breaks. Iris is working. You should be too. Put it down until the timer rings.',
+  text: 'Every time you touch this device, your focus breaks. Iris is working and so should you, so put it down until the timer rings.',
   confirm: 'OK',
 };
 
 /** Third click: not the app anymore. */
 const POKE_3: PopupMessage = {
   title: "What do you think you're doing?",
-  text: 'I asked you nicely. Twice.\nI can see you.',
+  text: '',
   confirm: 'Sorry',
   alarm: true,
+};
+
+/** After "Sorry": the app patches the player out. Iris can't be clicked anymore. */
+const PATCHED: PopupMessage = {
+  text: 'Bug 0x0F3A-0x77B2, which allowed users to interact with Iris, has been fixed.',
 };
 
 /**
@@ -47,7 +52,8 @@ const POKE_3: PopupMessage = {
  * Touching the screen gets polite warnings, and the third touch makes Iris look up for a blink.
  * At 00:21 she blinks up anyway, so every player sees it once.
  * Clicking Iris: a polite card, then a firmer one, then a red "What do you think you're doing?" card.
- * Closing that last one sends the clock racing in red to the end.
+ * After "Sorry", the app announces it fixed the bug that let users touch Iris: she can't be clicked anymore,
+ * and the clock races in red to the end.
  */
 export const session1: LevelScriptFactory = (ctx) => {
   const beats = new Beats();
@@ -59,12 +65,16 @@ export const session1: LevelScriptFactory = (ctx) => {
   let pokes = 0;
   /** A warning card is up, so clicks wait for it. */
   let warning = false;
+  /** The app patched the "bug": clicks on Iris do nothing from now on. */
+  let patched = false;
 
-  /** Iris fills the left half of the study, from her head to the chair. */
+  /** Iris herself, not the room around her: her head and body, then her legs under the desk. */
   const onIris = (x: number, y: number) => {
     const fx = x / ctx.frameSide;
     const fy = y / ctx.frameSide;
-    return fx > 0.17 && fx < 0.62 && fy > 0.24 && fy < 0.98;
+    const body = fx > 0.21 && fx < 0.47 && fy > 0.25 && fy < 0.74;
+    const legs = fx > 0.21 && fx < 0.64 && fy >= 0.74 && fy < 0.98;
+    return body || legs;
   };
 
   /** After the last warning: the app glitches and the clock races in red to the end. */
@@ -74,7 +84,6 @@ export const session1: LevelScriptFactory = (ctx) => {
       return;
     }
     raceTo = to;
-    ctx.playSound(SOUND.glitch, 0.18);
     ctx.shake(7, 260);
     ctx.timer.setColor(TIMER_DRAIN_COLOR);
     ctx.timer.setStep(RACE_STEP_MS);
@@ -82,7 +91,7 @@ export const session1: LevelScriptFactory = (ctx) => {
 
   /** A click on Iris: two warning cards, then the intimidating one, then the race. */
   const poke = async () => {
-    if (warning || raceTo !== null || ctx.sessionEnding) {
+    if (warning || patched || ctx.sessionEnding) {
       return;
     }
     pokes += 1;
@@ -92,12 +101,15 @@ export const session1: LevelScriptFactory = (ctx) => {
     } else if (pokes === 2) {
       await ctx.showPopup(POKE_2);
     } else {
-      ctx.playSound(SOUND.glitch, 0.22);
       ctx.shake(5, 220);
       await ctx.showPopup(POKE_3);
+      patched = true;
+      if (ctx.isHere() && !ctx.sessionEnding) {
+        await ctx.showPopup(PATCHED);
+      }
     }
     warning = false;
-    if (pokes >= 3) {
+    if (patched) {
       race();
     }
   };
@@ -131,7 +143,7 @@ export const session1: LevelScriptFactory = (ctx) => {
     },
 
     hoverAt(x, y) {
-      return onIris(x, y);
+      return !patched && onIris(x, y);
     },
 
     pointerDown(x, y) {
@@ -156,7 +168,6 @@ export const session1: LevelScriptFactory = (ctx) => {
         ctx.timer.setColor(null);
       }
       if (!flickered && previous > FLICKER_AT && remaining <= FLICKER_AT) {
-        ctx.playSound(SOUND.glitch, 0.12);
         glance(140);
       }
     },

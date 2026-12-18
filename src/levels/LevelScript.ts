@@ -28,11 +28,12 @@ export interface LevelContext {
   isHere(): boolean;
   /** The day is closing (fade, last line, store wall). Scripts stay quiet then. */
   readonly sessionEnding: boolean;
-  /** Path from content/, such as /shared/audio/glitch.mp3. */
+  /** Path from content/, such as /shared/audio/click.wav. */
   playSound(path: string, volume?: number): void;
   /** Crossfades the looping bed. Null fades it out. */
   playAmbience(path: string | null, volume?: number, fadeSeconds?: number): void;
-  playDialogue(knot: string): Promise<void>;
+  /** keepMusic leaves the music at full volume instead of dipping it under the lines. */
+  playDialogue(knot: string, options?: { keepMusic?: boolean }): Promise<void>;
   /** A card over the scene. The clock waits while it is open. Resolves when it is closed. */
   showPopup(message: PopupMessage): Promise<void>;
   /** Full-screen first-run pages: a drawing, a title, a line each. Resolves when the player is through or skips. */
@@ -95,8 +96,8 @@ export interface LevelScript {
   hoverAt?(x: number, y: number): boolean;
   /** A key while playing, before pause. Return true to keep it for the script. */
   keyDown?(code: string): boolean;
-  /** The popup shown on the menu after this level's day ends. Null keeps the default one. */
-  summary?(unlockedShop: boolean): PopupMessage | null;
+  /** The popup shown on the menu after this level's day ends. Null keeps the default one, false shows none. */
+  summary?(unlockedShop: boolean): PopupMessage | null | false;
   /** The clock showed a new second. previous is the one before. */
   timerChange?(remaining: number, previous: number): void;
   /** The clock reached 00:00. Return true when the script ends the level itself. */

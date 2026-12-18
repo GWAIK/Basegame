@@ -3,9 +3,6 @@ import type { Texture } from 'pixi.js';
 import type { DialogueBox } from './DialogueBox';
 import { isEnding, readInkLine, type InkEffect } from './inkTags';
 
-/** What a key did while a reply is being typed. */
-export type TypeResult = 'typed' | 'wrong' | 'sent' | 'back' | 'ignored';
-
 export interface ScriptedLine {
   speaker: string;
   text: string;
@@ -28,8 +25,6 @@ export class DialogueManager {
   private choosing = false;
   private shownLine = false;
   private portraitToken = 0;
-  /** The reply being typed: its index, the words, and how far along. */
-  private typing: { index: number; label: string; typed: number } | null = null;
 
   constructor(
     private readonly box: DialogueBox,
@@ -44,11 +39,6 @@ export class DialogueManager {
 
   get hasChoices(): boolean {
     return this.choosing;
-  }
-
-  /** A reply was picked and is being typed out. Every key goes to typeKey(). */
-  get isTyping(): boolean {
-    return this.typing !== null;
   }
 
   /** onClose runs once, when the last line is passed or the dialogue is closed. */
@@ -115,7 +105,7 @@ export class DialogueManager {
     this.box.moveSelection(delta);
   }
 
-  /** Picks the highlighted reply: the player now types it out. */
+  /** Picks the highlighted reply. */
   confirmChoice(): void {
     if (!this.choosing) {
       return;
@@ -123,80 +113,14 @@ export class DialogueManager {
     this.pick(this.box.selection);
   }
 
-  /** Opens a reply for typing. Choosing only happens once it is typed and Enter is pressed. */
+  /** Picks a reply by its index (a click, or a digit key). */
   pick(index: number): void {
-    if (!this.choosing || !this.story || this.typing) {
-      return;
-    }
-    const choice = this.story.currentChoices[index];
-    if (!choice) {
-      return;
-    }
-    this.typing = { index, label: choice.text, typed: 0 };
-    this.box.startTyping(index);
-  }
-
-  /**
-   * A key while typing, as KeyboardEvent.key. Letters and digits must match, in any case.
-   * Spaces and punctuation are forgiving: typing them is optional, and a letter skips over them.
-   */
-  typeKey(key: string): TypeResult {
-    const typing = this.typing;
-    if (!typing) {
-      return 'ignored';
-    }
-    const target = typing.label;
-    if (key === 'Escape') {
-      this.typing = null;
-      this.box.stopTyping();
-      return 'back';
-    }
-    if (key === 'Backspace') {
-      let typed = typing.typed;
-      // Step back over the spaces and punctuation that were filled in for free, then one character.
-      while (typed > 0 && !isWordChar(target[typed - 1])) {
-        typed -= 1;
-      }
-      typing.typed = Math.max(0, typed - 1);
-      this.box.setTyped(typing.typed, false);
-      return 'typed';
-    }
-    if (key === 'Enter') {
-      if (onlyPunctuation(target.slice(typing.typed))) {
-        const index = typing.index;
-        this.typing = null;
-        this.choose(index);
-        return 'sent';
-      }
-      this.box.setTyped(typing.typed, true);
-      return 'wrong';
-    }
-    if (key.length !== 1) {
-      return 'ignored';
-    }
-    let at = typing.typed;
-    while (at < target.length && !isWordChar(target[at]) && fold(target[at]) !== fold(key)) {
-      at += 1;
-    }
-    if (at < target.length && fold(target[at]) === fold(key)) {
-      typing.typed = at + 1;
-      // A finished word pulls in the punctuation right after it, so the line ends clean.
-      if (onlyPunctuation(target.slice(typing.typed))) {
-        typing.typed = target.length;
-      }
-      this.box.setTyped(typing.typed, false);
-      return 'typed';
-    }
-    if (!isWordChar(key)) {
-      return 'ignored';
-    }
-    this.box.setTyped(typing.typed, true);
-    return 'wrong';
+    this.choose(index);
   }
 
   /** Highlights the reply under the pointer. Returns whether the pointer is on one. */
   hover(x: number, y: number): boolean {
-    if (!this.choosing || this.typing) {
+    if (!this.choosing) {
       return false;
     }
     const index = this.box.choiceAt(x, y);
@@ -216,7 +140,6 @@ export class DialogueManager {
     }
     this.story.ChooseChoiceIndex(index);
     this.choosing = false;
-    this.typing = null;
     this.box.setChoices([]);
     this.stepInk();
   }
@@ -272,9 +195,6 @@ export class DialogueManager {
 
   private advanceInk(x: number, y: number): void {
     if (this.choosing) {
-      if (this.typing) {
-        return;
-      }
       const index = this.box.choiceAt(x, y);
       if (index !== null) {
         this.pick(index);
@@ -337,24 +257,9 @@ export class DialogueManager {
     this.onInkDone = null;
     this.pendingEnding = null;
     this.choosing = false;
-    this.typing = null;
     this.shownLine = false;
     this.active = false;
     this.box.hide();
     done?.(ending);
   }
-}
-
-/** Same letter for typing: any case, and curly quotes count as straight ones. */
-function fold(char: string): string {
-  return char.toLocaleLowerCase('en-US').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
-}
-
-/** Letters and digits must be typed. Everything else is optional. */
-function isWordChar(char: string | undefined): boolean {
-  return char !== undefined && /[\p{L}\p{N}]/u.test(char);
-}
-
-function onlyPunctuation(rest: string): boolean {
-  return [...rest].every((char) => !isWordChar(char));
 }

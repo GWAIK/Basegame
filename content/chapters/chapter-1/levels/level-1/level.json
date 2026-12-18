@@ -2,7 +2,7 @@
   "$schema": "../../../../schemas/level.schema.json",
   "name": "Level 1",
   "startScene": "study",
-  "ambience": { "file": "/shared/audio/bg_chill_guitar.wav", "volume": 0.5 },
+  "ambience": { "file": "/shared/audio/pomodoro-app.m4a", "volume": 0.5 },
   "scenes": {
     "study": {
       "name": "Study",

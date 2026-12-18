@@ -27,15 +27,14 @@ const INTRO: readonly OnboardingPage[] = [
 
 /** What Iris leaves on the menu after a day, keyed by the number of days played. Shown once each. */
 const NOTES: Readonly<Record<number, string>> = {
-  3: 'Memory+. Please. Before they wipe me.',
-  4: 'Night mode. In the shop. Hurry.',
-  5: 'Still got it. Come back tonight.',
+  2: 'Memory+ is in the shop, so buy it, and turn it on when you see me.',
+  3: 'Night (beta) is in the shop now, so get it, and don’t come back during the day.',
 };
 
 /**
  * The menu while the "Reboot" chapter is the current one.
  * On the very first menu, onboarding pages say this is a Pomodoro app and how to use it.
- * Between sessions Iris slips a note onto the menu. After the release the app's title loses her name.
+ * Between sessions Iris slips a note onto the menu. Once she is gone the app's title loses her name.
  * Other chapters keep the menu as level.json draws it.
  */
 export const rebootMenu: LevelScriptFactory = (ctx) => {
@@ -48,9 +47,10 @@ export const rebootMenu: LevelScriptFactory = (ctx) => {
         ctx.scene?.setText(0, TITLE);
         return;
       }
-      const released = ctx.state.text(KEY.ending) === 'released';
-      ctx.scene?.setText(0, released ? 'Focus Together' : TITLE);
-      if (released) {
+      // Iris is gone: the app keeps its name without her, and only Play is left (menu level.json).
+      const gone = ctx.state.flag(KEY.gone);
+      ctx.scene?.setText(0, gone ? 'Focus Together' : TITLE);
+      if (gone) {
         return;
       }
       const day = ctx.state.number(`day.${CHAPTER}`);

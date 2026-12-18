@@ -34,6 +34,9 @@ const ALARM = COLOR.danger;
  * Nothing here takes a click.
  */
 export class ScreenFx {
+  /** Runs when an error-toned restore screen appears, so the game can play the error sound. */
+  onError: (() => void) | null = null;
+
   readonly root = new Container({ label: 'screen-fx' });
 
   private side = 1;
@@ -129,6 +132,9 @@ export class ScreenFx {
   rollback(options: RollbackOptions): Promise<void> {
     const duration = options.durationMs ?? 3200;
     const error = options.tone === 'error';
+    if (error) {
+      this.onError?.();
+    }
     const layer = new Container();
     const dim = new Graphics();
     const card = new Container();

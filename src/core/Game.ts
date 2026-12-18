@@ -56,6 +56,12 @@ import type { Scene } from './Scene';
 
 /** "allowed" or "denied" once the player has answered the camera alert. */
 const CAMERA_KEY = 'permission.camera';
+/** UI sounds (Assets/Audio/updated). */
+const SFX = {
+  click: '/shared/audio/click.wav',
+  error: '/shared/audio/error.wav',
+  popup: '/shared/audio/popup.wav',
+} as const;
 const CAMERA_REQUEST = {
   title: '“Focus Together” Would Like to Access the Camera',
   message: 'Your companion <g>uses the camera to see</g> when you’re at your desk, so you can focus together.',
@@ -206,12 +212,13 @@ export class Game {
     this.lockScreen.onSolved = () => this.onLockSolved();
     this.lockScreen.onClose = (_key, reason) => this.onLockClose(reason);
     this.levelTimer.onChange = (remaining, previous) => this.onLevelTimerChange(remaining, previous);
-    this.popup.onDismiss = () => {
-      const url = this.content.contentAssetUrl('/shared/audio/click.wav');
-      if (url) {
-        this.audio.playSound(url, 0.7);
-      }
+    this.popup.onDismiss = () => this.playSfx(SFX.click, 0.7);
+    // Each card announces itself: the error sound for errors, the pop-up sound for the rest.
+    this.popup.onPresent = (message) => {
+      const error = message.tone === 'error' || message.glitch || message.alarm;
+      this.playSfx(error ? SFX.error : SFX.popup, error ? 0.7 : 0.6);
     };
+    this.screenFx.onError = () => this.playSfx(SFX.error, 0.7);
     this.shop.onPurchase = (itemId, bought) => {
       if (!bought) {
         return;
@@ -396,6 +403,11 @@ export class Game {
     this.world.addChild(next.root);
     this.events.emit('scene:enter', this.currentLocation);
     this.refreshFullscreenLabel();
+    if (previousLevelId !== level.id) {
+      // An effect from the last level (a glitch, a long sting) must not bleed into this one.
+      this.audio.stopSounds();
+      this.audio.duck(1);
+    }
     this.syncAmbience(level, definition);
 
     const entering = enterActions(definition);
@@ -885,8 +897,7 @@ export class Game {
     }, { passive: true });
 
     window.addEventListener('keydown', (event) => {
-      const heldBackspace = event.key === 'Backspace' && this.dialogue.isTyping;
-      if ((event.repeat && !heldBackspace) || isTypingTarget(event.target)) {
+      if (event.repeat || isTypingTarget(event.target)) {
         return;
       }
       this.audio.unlock();
@@ -946,18 +957,6 @@ export class Game {
       if (this.appPanel.isOpen && !this.dialogue.isActive && !this.paused) {
         if (this.appPanel.keyDown(event.code)) {
           event.preventDefault();
-        }
-        return;
-      }
-      // A reply being typed out takes every key, before pause or the level hears it.
-      if (this.dialogue.isTyping && !this.paused) {
-        event.preventDefault();
-        const result = this.dialogue.typeKey(event.key);
-        if (result === 'typed' || result === 'sent') {
-          const url = this.content.contentAssetUrl('/shared/audio/click.wav');
-          if (url) {
-            this.audio.playSound(url, result === 'sent' ? 0.6 : 0.18);
-          }
         }
         return;
       }
@@ -1179,11 +1178,6 @@ export class Game {
           this.audio.playSound(url, cue.volume);
         }
       },
-      loadImage: async (path) => {
-        const url = this.content.assetUrl(level.id, path);
-        const image = url ? await this.assets.loadImage(url, { trim: false }) : null;
-        return image?.texture ?? null;
-      },
     });
     if (!opened) {
       return;
@@ -1238,7 +1232,7 @@ export class Game {
   private async runFocus(): Promise<void> {
     const plan = this.progression.nextFocus();
     if (plan.kind === 'blocked') {
-      await this.popup.show({ text: plan.message, glitch: plan.glitch });
+      await this.popup.show({ text: plan.message, glitch: plan.glitch, tone: 'error' });
       return;
     }
     if (plan.kind === 'none') {
@@ -1255,6 +1249,11 @@ export class Game {
     }
     const { chapter, level } = plan;
     const token = ++this.focusToken;
+    if (!plan.picker) {
+      // A level that opens at once: no title card, no timer to set.
+      await this.goTo(level.id);
+      return;
+    }
     const firstTime = this.progression.needsTitleCard(chapter);
     if (firstTime) {
       await this.chapterCard.play(chapter.title, chapter.name);
@@ -1333,7 +1332,9 @@ export class Game {
     if (this.currentLocation?.levelId !== 'menu') {
       return;
     }
-    await this.popup.show(summary);
+    if (summary) {
+      await this.popup.show(summary);
+    }
   }
 
   /**
@@ -1424,12 +1425,17 @@ export class Game {
       playAmbience: (path, volume = 1, fadeSeconds) => {
         this.audio.playAmbience(path ? this.content.contentAssetUrl(path) : null, volume, fadeSeconds);
       },
-      playDialogue: (knot) => this.playDialogueAndWait(knot),
+      playDialogue: (knot, options) => this.playDialogueAndWait(knot, false, options?.keepMusic),
       showPopup: (message) => this.popup.show(message),
       showOnboarding: (pages) => this.onboarding.show(pages),
       toast: (message) => this.showToast(message),
       say: (text, holdMs) => this.showToast({ from: 'iris', text, holdMs: holdMs ?? guideHoldMs(text), guide: true }),
-      openApp: (doc, onAction) => this.appPanel.open(doc, onAction ?? null),
+      openApp: (doc, onAction) => this.appPanel.open(doc, (action) => {
+        if (action.endsWith(':wrong')) {
+          this.playSfx(SFX.error, 0.6);
+        }
+        onAction?.(action);
+      }),
       updateApp: (doc) => this.appPanel.update(doc),
       closeApp: () => this.appPanel.close(),
       get appPage() {
@@ -1486,7 +1492,7 @@ export class Game {
     };
   }
 
-  private async playDialogueAndWait(dialogueId: string, zoom = false): Promise<void> {
+  private async playDialogueAndWait(dialogueId: string, zoom = false, keepMusic = false): Promise<void> {
     const story = this.content.story;
     if (!story || !this.content.hasKnot(dialogueId)) {
       console.warn(`Dialogue "${dialogueId}" not found`);
@@ -1500,12 +1506,15 @@ export class Game {
     this.subtitle.clear();
     this.toast.clearGuide();
     this.events.emit('dialogue:start', { dialogueId });
+    // The music steps back while someone talks, unless the scene wants it loud.
+    this.audio.duck(keepMusic ? 1 : DIALOGUE_DUCK);
     const ending = await this.dialogue.play(story, dialogueId, (effect) => {
       this.applyInkEffect(effect);
     });
     if (token !== this.dialogueToken) {
       return;
     }
+    this.audio.duck(1);
     if (zoom) {
       this.camera.setZoomed(false);
     }
@@ -1555,6 +1564,14 @@ export class Game {
     }
   }
 
+  /** A short sound from content/shared/audio, if the file exists. */
+  private playSfx(path: string, volume: number): void {
+    const url = this.content.contentAssetUrl(path);
+    if (url) {
+      this.audio.playSound(url, volume);
+    }
+  }
+
   private syncAmbience(level: LevelDef, scene: SceneDef): void {
     const cue = scene.ambience ?? level.ambience;
     if (!cue) {
@@ -1569,6 +1586,8 @@ export class Game {
   }
 }
 
+/** Share of the music's volume left under a dialogue. */
+const DIALOGUE_DUCK = 0.4;
 const CURSOR_SCALE = 2;
 /** Silence on black before the chapter intro's first line. */
 const INTRO_BLACK_MS = 1200;

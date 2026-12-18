@@ -137,6 +137,8 @@ export class Game {
   /** The script of the level being played, made fresh on each visit. */
   private levelScript: { levelId: string; script: LevelScript } | null = null;
   private dialogueToken = 0;
+  /** Pending return of the music after a dialogue. A dialogue that follows soon cancels it. */
+  private unduckTimer: ReturnType<typeof setTimeout> | null = null;
   private cursorNormal = 'auto';
   private cursorInteract = 'pointer';
 
@@ -406,6 +408,7 @@ export class Game {
     if (previousLevelId !== level.id) {
       // An effect from the last level (a glitch, a long sting) must not bleed into this one.
       this.audio.stopSounds();
+      this.cancelUnduck();
       this.audio.duck(1);
     }
     this.syncAmbience(level, definition);
@@ -1492,6 +1495,13 @@ export class Game {
     };
   }
 
+  private cancelUnduck(): void {
+    if (this.unduckTimer !== null) {
+      clearTimeout(this.unduckTimer);
+      this.unduckTimer = null;
+    }
+  }
+
   private async playDialogueAndWait(dialogueId: string, zoom = false, keepMusic = false): Promise<void> {
     const story = this.content.story;
     if (!story || !this.content.hasKnot(dialogueId)) {
@@ -1507,6 +1517,7 @@ export class Game {
     this.toast.clearGuide();
     this.events.emit('dialogue:start', { dialogueId });
     // The music steps back while someone talks, unless the scene wants it loud.
+    this.cancelUnduck();
     this.audio.duck(keepMusic ? 1 : DIALOGUE_DUCK);
     const ending = await this.dialogue.play(story, dialogueId, (effect) => {
       this.applyInkEffect(effect);
@@ -1514,7 +1525,12 @@ export class Game {
     if (token !== this.dialogueToken) {
       return;
     }
-    this.audio.duck(1);
+    // Not at once: scenes often chain dialogues around a short cut, and the music must not pump between them.
+    this.cancelUnduck();
+    this.unduckTimer = setTimeout(() => {
+      this.unduckTimer = null;
+      this.audio.duck(1);
+    }, UNDUCK_DELAY_MS);
     if (zoom) {
       this.camera.setZoomed(false);
     }
@@ -1588,6 +1604,8 @@ export class Game {
 
 /** Share of the music's volume left under a dialogue. */
 const DIALOGUE_DUCK = 0.4;
+/** Milliseconds the music stays low after a dialogue, in case another one follows. */
+const UNDUCK_DELAY_MS = 5500;
 const CURSOR_SCALE = 2;
 /** Silence on black before the chapter intro's first line. */
 const INTRO_BLACK_MS = 1200;

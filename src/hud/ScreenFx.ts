@@ -273,6 +273,42 @@ export class ScreenFx {
     });
   }
 
+  /**
+   * One plain white line in the middle of the frame, faded in and out. Meant for a black screen.
+   * Resolves once it is gone.
+   */
+  caption(text: string, holdMs = 1800): Promise<void> {
+    const line = new Text({
+      text,
+      anchor: 0.5,
+      style: {
+        fill: CSS.white,
+        fontFamily: GAME_FONTS.cozy,
+        fontWeight: '600',
+        fontSize: Math.round(this.side * 0.045),
+        letterSpacing: 1,
+      },
+    });
+    line.position.set(this.side / 2, this.side / 2);
+    line.alpha = 0;
+    this.root.addChild(line);
+    const fade = 450;
+    let elapsed = 0;
+    return this.run((deltaMS) => {
+      elapsed += deltaMS;
+      // Stay above the black, which moves itself to the top when it redraws.
+      this.root.addChild(line);
+      const fadeIn = Math.min(1, elapsed / fade);
+      const fadeOut = 1 - Math.min(1, Math.max(0, elapsed - fade - holdMs) / fade);
+      line.alpha = fadeIn * fadeOut;
+      if (elapsed >= fade * 2 + holdMs) {
+        line.destroy();
+        return false;
+      }
+      return true;
+    });
+  }
+
   private run(effect: Effect): Promise<void> {
     return new Promise((resolve) => {
       this.effects.add((deltaMS) => {

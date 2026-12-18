@@ -43,7 +43,7 @@ export class DialogueBox {
     this.speaker = new Text({
       text: '',
       style: {
-        fill: CSS.speaker,
+        fill: CSS.action,
         fontFamily: GAME_FONTS.display,
         fontStyle: 'italic',
         fontWeight: '700',

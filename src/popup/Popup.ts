@@ -7,6 +7,8 @@ const ACCENT = COLOR.accent;
 const ACCENT_TEXT = CSS.accent;
 const WARNING = COLOR.danger;
 const MUTED = CSS.muted;
+const ALARM_RED = 0xd0021b;
+const ALARM_RED_CSS = '#d0021b';
 
 /**
  * One card. Only text is needed. eyebrow, points, warning, and footer turn it into
@@ -21,6 +23,8 @@ export interface PopupMessage {
   text: string;
   /** No card: the text alone, huge, glitching on black. A click anywhere closes it. */
   glitch?: boolean;
+  /** A solid red alert card, white type: the app getting angry. Uses title, text and confirm. */
+  alarm?: boolean;
   /** Numbered steps under the text. */
   points?: readonly string[];
   /** Red banner under the steps, in capitals. */
@@ -181,6 +185,10 @@ export class Popup {
     const message = pending.message;
     if (message.glitch) {
       this.drawGlitch(message.text);
+      return;
+    }
+    if (message.alarm) {
+      this.drawAlarm(message);
       return;
     }
     const rich = Boolean(message.title || message.reward || message.eyebrow || message.points?.length || message.warning || message.footer);
@@ -353,6 +361,128 @@ export class Popup {
       },
     });
     const sink = this.hover ? SHADOW - 1 : 0;
+    caption.position.set(buttonX + buttonWidth / 2 + sink, buttonY + buttonHeight / 2 + sink);
+    group.addChild(button, caption);
+    const middle = this.side / 2;
+    this.button = {
+      x: center + (buttonX - center) * scale,
+      y: middle + (buttonY - middle) * scale,
+      width: (buttonWidth + SHADOW) * scale,
+      height: (buttonHeight + SHADOW) * scale,
+    };
+  }
+
+  /**
+   * A red slab instead of the paper sheet: warning sign, big white title, white text,
+   * and a white button with red type. Nothing moves.
+   */
+  private drawAlarm(message: PopupMessage): void {
+    const dim = new Graphics();
+    dim.rect(0, 0, this.side, this.side).fill({ color: 0x1a0000, alpha: 0.82 });
+    this.root.addChild(dim);
+
+    const cardWidth = 560;
+    const pad = 40;
+    const textWidth = cardWidth - pad * 2;
+    const center = this.side / 2;
+    const left = center - cardWidth / 2 + pad;
+    const content = new Container();
+    let cursor = 0;
+
+    // Warning sign: a white triangle with a red bang.
+    const sign = new Graphics();
+    const signSize = 54;
+    sign.poly([left + signSize / 2, 0, left + signSize, signSize * 0.88, left, signSize * 0.88]).fill({ color: 0xffffff });
+    const bang = new Text({
+      text: '!',
+      anchor: { x: 0.5, y: 0.5 },
+      style: { fill: ALARM_RED_CSS, fontFamily: GAME_FONTS.display, fontWeight: '700', fontSize: 34 },
+    });
+    bang.position.set(left + signSize / 2, signSize * 0.56);
+    content.addChild(sign, bang);
+    cursor += signSize + 22;
+
+    const title = message.title?.trim() ?? '';
+    if (title.length > 0) {
+      const titleText = new Text({
+        text: title,
+        style: {
+          fill: '#ffffff',
+          fontFamily: GAME_FONTS.display,
+          fontWeight: '700',
+          fontSize: 44,
+          lineHeight: 50,
+          wordWrap: true,
+          wordWrapWidth: textWidth,
+        },
+      });
+      titleText.position.set(left, cursor);
+      content.addChild(titleText);
+      cursor += titleText.height + 18;
+      const rule = new Graphics();
+      rule.rect(left, cursor, textWidth, 3).fill({ color: 0xffffff });
+      content.addChild(rule);
+      cursor += 3 + 20;
+    }
+    if (message.text) {
+      const body = new Text({
+        text: message.text,
+        style: {
+          fill: '#ffe9e6',
+          fontFamily: GAME_FONTS.cozy,
+          fontWeight: '600',
+          fontSize: 21,
+          lineHeight: 30,
+          wordWrap: true,
+          wordWrapWidth: textWidth,
+        },
+      });
+      body.position.set(left, cursor);
+      content.addChild(body);
+      cursor += body.height + 30;
+    }
+
+    const buttonWidth = 200;
+    const buttonHeight = 52;
+    const buttonOffset = cursor;
+    cursor += buttonHeight + SHADOW;
+
+    const padTop = 40;
+    const padBottom = 36;
+    const cardHeight = padTop + cursor + padBottom;
+    const cardX = (this.side - cardWidth) / 2;
+    const cardY = (this.side - cardHeight) / 2;
+    const scale = Math.min(1, (this.side - 32) / cardHeight, (this.side - 32) / cardWidth);
+    const group = new Container();
+    group.pivot.set(center, this.side / 2);
+    group.position.set(center, this.side / 2);
+    group.scale.set(scale);
+    this.root.addChild(group);
+
+    const card = new Graphics();
+    card.roundRect(cardX + 8, cardY + 8, cardWidth, cardHeight, RADIUS + 1).fill({ color: COLOR.ink });
+    card
+      .roundRect(cardX, cardY, cardWidth, cardHeight, RADIUS + 1)
+      .fill({ color: ALARM_RED })
+      .stroke({ color: COLOR.ink, width: OUTLINE + 1 });
+    group.addChild(card);
+    content.y = cardY + padTop;
+    group.addChild(content);
+
+    const buttonX = cardX + cardWidth - pad - buttonWidth;
+    const buttonY = cardY + padTop + buttonOffset;
+    const sink = this.hover ? SHADOW - 1 : 0;
+    const button = new Graphics();
+    button.roundRect(buttonX + SHADOW, buttonY + SHADOW, buttonWidth, buttonHeight, RADIUS).fill({ color: COLOR.ink });
+    button
+      .roundRect(buttonX + sink, buttonY + sink, buttonWidth, buttonHeight, RADIUS)
+      .fill({ color: this.hover ? 0xffe0dc : 0xffffff })
+      .stroke({ color: COLOR.ink, width: OUTLINE });
+    const caption = new Text({
+      text: message.confirm?.trim() || 'OK',
+      anchor: 0.5,
+      style: { fill: ALARM_RED_CSS, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 20 },
+    });
     caption.position.set(buttonX + buttonWidth / 2 + sink, buttonY + buttonHeight / 2 + sink);
     group.addChild(button, caption);
     const middle = this.side / 2;

@@ -6,12 +6,10 @@ import { ART, Beats, flicker, isTouchKey, KEY, SOUND, sessionReport } from './co
 const WELCOME_DELAY_MS = 700;
 /** The second when Iris flickers for everyone, touch or no touch. */
 const FLICKER_AT = 21;
-/** Seconds a click on Iris throws the clock ahead. A minute is long for a game. */
-const CLICK_SKIP = 12;
 /** The clock never races below this, so the session still ends on its own. */
 const SKIP_FLOOR = 3;
-/** Milliseconds per second while the clock races. */
-const RACE_STEP_MS = 55;
+/** Milliseconds per second while the clock races, after the last warning. */
+const RACE_STEP_MS = 30;
 
 const WELCOME: PopupMessage = {
   title: 'Meet Iris',
@@ -20,11 +18,36 @@ const WELCOME: PopupMessage = {
   confirm: 'Start focusing',
 };
 
+/** First click on Iris: a polite reminder. */
+const POKE_1: PopupMessage = {
+  title: 'Stay focused',
+  text: 'Your session is still running. Please leave the screen alone until the timer ends.',
+  warning: "Don't touch anything",
+  confirm: 'Back to work',
+};
+
+/** Second click: the app explains itself again, a little firmer. */
+const POKE_2: PopupMessage = {
+  eyebrow: 'Focus tip',
+  title: 'Good focus means hands off',
+  text: 'Every time you touch this device, your focus breaks. Iris is working. You should be too. Put it down until the timer rings.',
+  confirm: 'OK',
+};
+
+/** Third click: not the app anymore. */
+const POKE_3: PopupMessage = {
+  title: "What do you think you're doing?",
+  text: 'I asked you nicely. Twice.\nI can see you.',
+  confirm: 'Sorry',
+  alarm: true,
+};
+
 /**
  * Session 1. A perfect little Pomodoro app, nothing more.
  * Touching the screen gets polite warnings, and the third touch makes Iris look up for a blink.
  * At 00:21 she blinks up anyway, so every player sees it once.
- * Iris can be clicked: each click glitches the app and the clock races ahead, so the session can be short.
+ * Clicking Iris: a polite card, then a firmer one, then a red "What do you think you're doing?" card.
+ * Closing that last one sends the clock racing in red to the end.
  */
 export const session1: LevelScriptFactory = (ctx) => {
   const beats = new Beats();
@@ -32,6 +55,10 @@ export const session1: LevelScriptFactory = (ctx) => {
   let flickered = false;
   /** Where the racing clock stops, or null when it runs normally. */
   let raceTo: number | null = null;
+  /** Clicks on Iris so far. */
+  let pokes = 0;
+  /** A warning card is up, so clicks wait for it. */
+  let warning = false;
 
   /** Iris fills the left half of the study, from her head to the chair. */
   const onIris = (x: number, y: number) => {
@@ -40,10 +67,10 @@ export const session1: LevelScriptFactory = (ctx) => {
     return fx > 0.17 && fx < 0.62 && fy > 0.24 && fy < 0.98;
   };
 
-  /** A click on Iris: the app glitches and the clock races ahead. */
+  /** After the last warning: the app glitches and the clock races in red to the end. */
   const race = () => {
-    const to = Math.max(SKIP_FLOOR, ctx.timer.seconds - CLICK_SKIP);
-    if (raceTo !== null || ctx.sessionEnding || to >= ctx.timer.seconds) {
+    const to = SKIP_FLOOR;
+    if (raceTo !== null || ctx.sessionEnding || !ctx.isHere() || to >= ctx.timer.seconds) {
       return;
     }
     raceTo = to;
@@ -51,6 +78,28 @@ export const session1: LevelScriptFactory = (ctx) => {
     ctx.shake(7, 260);
     ctx.timer.setColor(TIMER_DRAIN_COLOR);
     ctx.timer.setStep(RACE_STEP_MS);
+  };
+
+  /** A click on Iris: two warning cards, then the intimidating one, then the race. */
+  const poke = async () => {
+    if (warning || raceTo !== null || ctx.sessionEnding) {
+      return;
+    }
+    pokes += 1;
+    warning = true;
+    if (pokes === 1) {
+      await ctx.showPopup(POKE_1);
+    } else if (pokes === 2) {
+      await ctx.showPopup(POKE_2);
+    } else {
+      ctx.playSound(SOUND.glitch, 0.22);
+      ctx.shake(5, 220);
+      await ctx.showPopup(POKE_3);
+    }
+    warning = false;
+    if (pokes >= 3) {
+      race();
+    }
   };
 
   const glance = (ms: number) => {
@@ -88,7 +137,7 @@ export const session1: LevelScriptFactory = (ctx) => {
     pointerDown(x, y) {
       touch();
       if (onIris(x, y)) {
-        race();
+        void poke();
       }
       return false;
     },

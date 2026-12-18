@@ -28,6 +28,7 @@ import { GameState } from '../state/GameState';
 import { bindInkState } from '../state/inkBridge';
 import { LevelTimer } from '../timer/LevelTimer';
 import { DEV_PRESETS, LEVEL_SCRIPTS } from '../levels/registry';
+import { POMODORO_HELP } from '../popup/pomodoroHelp';
 import type { LevelContext, LevelScript, SideArrow } from '../levels/LevelScript';
 import { LoadingScreen } from '../load/LoadingScreen';
 import { LookTransition } from '../hud/LookTransition';
@@ -184,9 +185,10 @@ export class Game {
       this.focusScreen.root,
       this.chapterCard.root,
       this.subtitle.root,
+      // Under every card: popups and the intro cover the wallet.
+      this.coinBadge.root,
       this.popup.root,
       this.onboarding.root,
-      this.coinBadge.root,
       this.permission.root,
       this.toast.root,
     );
@@ -766,6 +768,7 @@ export class Game {
           ? null
           : this.sideArrows.hitAt(point.x, point.y)
             || (this.inScreen(point) && this.activeScript()?.hoverAt?.(point.x, point.y))
+            || (this.inScreen(point) && this.scene instanceof StageScene && this.scene.helpAt(point.x, point.y))
             ? 'pointer'
             : (this.inScreen(point) ? (this.scene?.onPointerMove(point.x, point.y) ?? null) : null);
       canvas.style.cursor = this.gameCursor(cursor);
@@ -834,6 +837,14 @@ export class Game {
       const arrow = this.sideArrows.hitAt(point.x, point.y);
       if (arrow) {
         void this.onSideArrow(arrow);
+        return;
+      }
+      if (this.inScreen(point) && this.scene instanceof StageScene && this.scene.helpAt(point.x, point.y)) {
+        const url = this.content.contentAssetUrl('/shared/audio/click.wav');
+        if (url) {
+          this.audio.playSound(url, 0.7);
+        }
+        void this.popup.show(POMODORO_HELP);
         return;
       }
       if (this.inScreen(point)) {

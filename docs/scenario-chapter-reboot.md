@@ -214,8 +214,9 @@ Iris: Please, we don't have time for this—
 - **[Turn on Memory+.]** : c'est le seul choix.
 
 ### Memory+ s'active
-- Toast app : « Memory+ activated. Restoring shared sessions… »
-- L'écran s'assombrit presque au noir un instant, puis revient. Iris est toujours contre l'écran.
+- Fondu complet au noir (le timer disparaît aussi).
+- Au centre, en simple texte blanc, qui apparaît puis s'efface : « Memory+ activated »
+- Fondu retour : Iris est toujours contre l'écran.
 
 ```
 Iris: You came back... you actually came back.

@@ -182,10 +182,11 @@ export const session3: LevelScriptFactory = (ctx) => {
       return;
     }
     // The player turned Memory+ on.
-    ctx.toast({ text: 'Memory+ activated. Restoring shared sessions…', holdMs: 2600 });
-    await ctx.fx.fadeBlack(0.9, 500);
-    await beats.sleep(900);
-    await ctx.fx.fadeBlack(0, 700);
+    await ctx.fx.fadeBlack(1, 800);
+    await beats.sleep(300);
+    await ctx.fx.caption('Memory+ activated', 1600);
+    await beats.sleep(300);
+    await ctx.fx.fadeBlack(0, 900);
     if (!ctx.isHere()) {
       return;
     }

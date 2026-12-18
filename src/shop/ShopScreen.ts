@@ -155,21 +155,8 @@ export class ShopScreen {
     this.root.removeChildren().forEach((child) => child.destroy({ children: true }));
     if (this.open) {
       this.drawShop();
-      return;
     }
-    this.drawChip(this.side - 28, 36);
-  }
-
-  private drawChip(right: number, top: number): void {
-    const label = coinLabel(this.wallet.coins, 18);
-    const width = label.width + 40;
-    const height = 34;
-    const x = right - width;
-    const plate = new Graphics();
-    drawCard(plate, x, top, width, height, 3);
-    drawCoin(plate, x + 16, top + height / 2, 7);
-    label.position.set(x + 30, top + height / 2);
-    this.root.addChild(plate, label);
+    // Closed, the shop draws nothing: the coin badge (top left) shows the wallet.
   }
 
   private drawShop(): void {

@@ -22,7 +22,7 @@ export interface LockSounds {
  */
 export interface LockDef {
   id: string;
-  /** Line drawn at the top of the panel. */
+  /** Names the lock for whoever edits the level. Not drawn: the padlock carries no text. */
   title: string;
   /** Values every wheel cycles through, in this order. */
   values: readonly string[];
@@ -30,7 +30,5 @@ export interface LockDef {
   combination: readonly string[];
   /** Values shown the first time the panel opens. Null starts every wheel on the first value. */
   start: readonly string[] | null;
-  /** Backdrop image for the panel. Null draws a plain plate. */
-  panel: string | null;
   sounds: LockSounds;
 }

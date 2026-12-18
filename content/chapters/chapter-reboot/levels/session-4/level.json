@@ -3,15 +3,29 @@
   "name": "Session 4",
   "startScene": "study",
   "ambience": {
-    "file": "/shared/audio/bg_chill_guitar.wav",
-    "volume": 0.5
+    "file": "/shared/audio/bg-lifeless-slowed.wav",
+    "volume": 0.45
+  },
+  "locks": {
+    "box": {
+      "title": "An old chest",
+      "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+      "combination": [0, 4, 1, 7],
+      "sounds": {
+        "change": { "file": "/shared/audio/lock-tick.wav", "volume": 0.7 },
+        "solve": { "file": "/shared/audio/lock-unlock.wav", "volume": 0.9 }
+      },
+      "onSolved": [
+        { "set": { "rb.watch": true } }
+      ]
+    }
   },
   "scenes": {
     "study": {
       "name": "Study",
       "fit": "width",
       "look": true,
-      "background": "/chapters/chapter-reboot/art/scenes/day-neutral.webp"
+      "background": "/chapters/chapter-reboot/art/scenes/night-neutral.webp"
     }
   }
 }

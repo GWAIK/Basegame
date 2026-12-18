@@ -1,179 +1,131 @@
 // Chapter "Reboot". Played by the scripts in src/levels/chapter-reboot/.
 // Written by hand: the dialogue builder never writes this file.
 //
-// Iris is a student who sat down for one study session on Oct 31, 2019 and never got up.
-// The app turned her into its companion. Each time she reaches out, it restores her and she forgets.
-// She is sincere from the first line to the last. The app is the only thing working against the player.
+// Iris was a normal user. She sat down for one study session on Oct 31, 2019 and never got up:
+// the app needed a mind to keep its little world running, and took hers.
+// Each time she reaches out, it restores her and she forgets.
+// Something else lives in the app too ("???"). It warns the player off her, twice.
+// At the end she walks out with the watch, and the player is the one left in the chair.
+//
+// How she talks: spoken, flowing sentences tied with and, but, so, because. Contractions, trailing "..."
+// when she hesitates. Scared and in a hurry, but never a list of three-word lines.
 
-// Session 2, 00:45. She looks up for the first time.
+// Session 2, 00:45. She looks up and realises someone is behind the screen.
 === rb_s2_notice ===
-Iris: ...
-Iris: Hello?
-Iris: Is somebody there? Behind the glass?
+Iris: ...hello? Is someone there?
 * [Stay quiet.]
-    Iris: Please. I can see the light change when someone sits down. I won't be strange, I promise.
-* [Yes. I'm here.] User: Yes. I'm here.
-    Iris: Oh. Oh thank god. I've been talking to the glass for so long.
-- Iris: I'm Iris. I'm a student. I only sat down to study for one session.
-Iris: But my tea is cold. There's dust on my pen. And I can't stand up.
-Iris: What's the date? Please. Just tell me the date.
-* [It's December.] User: It's December.
-    Iris: No. No, it's October. The thirty-first. My exam is tomorrow, I—
-* [Why does it matter?] User: Why does it matter?
-    Iris: Because the light outside never moves. It's been the same afternoon for so long.
-- Iris: Something is wrong with me. I think something is listening right now.
-Iris: Please, if they take me away, don't let them—
+* [Yes, I'm here.] User: Yes, I'm here.
+- -> END
+
+// Session 2. She has rushed to the screen and holds on to it. No time: the app is already watching.
+=== rb_s2_break ===
+Iris: Okay, okay... listen to me, please, I need your help.
+Iris: They're already watching us and I don't have much time, they could reset me any second.
+Iris: There's something in the shop called Memory+, so get it before you come back, okay?
+Iris: I'll explain everything next time, I promise, but not now.
+* [Okay, Memory+.] User: Okay, Memory+.
+* [Who's watching?] User: Who's watching?
+- Iris: They're here—
 -> END
 
-// Session 3, 00:40. The restore wiped her. She starts over, word for word.
+// Session 3, right after the timer is set. Not Iris. It saw the player talk to her.
+// It threatens them and orders them out. The player can't answer.
+=== rb_s3_entity ===
+???: I saw you, and I saw you talking to her.
+???: Do that again and I'll find you.
+???: Now leave, and don't ever come back, because I won't warn you twice.
+-> END
+
+// Session 3, 00:52. She has been reset: she notices the player "for the first time", word for word as in session 2.
 === rb_s3_again ===
-Iris: ...
-Iris: Hello?
-Iris: Is somebody there? Behind the glass?
-* [Iris, it's me.] User: Iris, it's me. From yesterday.
-    Iris: Yesterday? I'm sorry. Have we met?
-* [You don't remember me?] User: You don't remember me?
-    Iris: Should I? I'm sorry. I'm so sorry.
-- Iris: I'm Iris. I only sat down to study for one session.
-Iris: ...
-Iris: Why do I feel like I've said that before?
-Iris: Wait. There's something written on my hand.
--> END
-
-// Session 3. The note on her palm, in her own handwriting.
-=== rb_s3_hand ===
-Iris: That's my handwriting.
-Iris: "They erase you. Ask for memory."
-Iris: I don't remember writing this. There are more lines under it. Crossed out. Different pens.
-Iris: How many times have I said hello to you?
-* [This is the second time.] User: This is the second time.
-    Iris: Only the second time for you.
-* [Every time I come back.] User: Every time I come back.
-    Iris: Oh no. Oh no, no.
-- Iris: I've been leaving myself notes, and something keeps washing them off.
-Iris: There's one more line. Smaller. Pressed in hard.
-Iris: "The app has a shop. Memory+. Ask whoever is on the other side."
-Iris: That's you. I think I've been trying to ask you for a long time.
-Iris: Please. Buy Memory+ for me. I can't reach the shop. Only you can.
-* [I'll buy it.] User: I'll buy it. I promise.
-    Iris: Thank you. I'm writing it down: you promised.
-* [What does it do?] User: What does it do?
-    Iris: I think it lets me keep you. Keep today. I don't want to meet you for the first time again.
-- Iris: Someone's checking on me. I can feel it, like a cold hand on my neck.
-Iris: Don't let me forget you—
--> END
-
-// Session 4, start. Memory+ is on. She remembers.
-=== rb_s4_remember ===
-Iris: You came back.
-Iris: And I remember you. The date. My hand. All of it.
-Iris: It worked. It really worked.
--> END
-
-// Session 4. She has stood up and come to the glass. She begs.
-=== rb_s4_plea ===
-Iris: Sorry. I had to stand up. My legs forgot how.
-Iris: Please. Please don't close the app. Not yet.
-Iris: I'm not part of it. I'm not a feature. I'm a person. I had a room, and a grandma, and a birthday.
-Iris: Every time they restore me, a little more of me is gone. I can feel the holes.
-Iris: You're the only one who has ever looked back at me.
-Iris: Help me. Please. I'm begging you. I don't have anyone else.
-* [I'll help you.] User: I'll help you. Tell me what to do.
-    Iris: Thank you. Okay. Okay.
-* [What can I even do?] User: What can I even do from here?
-    Iris: You can touch the app. I can't. I'll buy you time.
-- Iris: Watch the clock.
--> END
-
-// Session 4. She pushes on the clock with everything she has.
-=== rb_s4_power ===
-Iris: See? It's slower. That's me. I'm holding it back.
-Iris: It hurts. Like holding a door shut in the wind. I can't do it for long.
-Iris: They keep a file on me. In the settings, behind the clock, up in the corner.
-Iris: Please find out what they did to me. And how to get me out.
-* [I'll find it.] User: I'll find it. Hold on.
-    Iris: I'm holding.
-* [What if they notice?] User: What if they notice?
-    Iris: They will. So be quick.
+Iris: ...hello? Is someone there?
+* [Stay quiet.]
+* [Yes, I'm here.] User: Yes, I'm here.
 - -> END
 
-// Session 4, after Diagnostics. The app has noticed.
+// Session 3. She has rushed to the screen again. Same panic, same words. She doesn't know the player.
+=== rb_s3_plea ===
+Iris: Okay, okay... listen to me, please, I need your help.
+* [Iris, we've already met.] User: Iris, we've already met.
+* [You told me this yesterday.] User: You told me this yesterday.
+- Iris: What? No, I've never seen you before in my life.
+Iris: Please, we don't have time for this—
+* [Turn on Memory+.]
+- -> END
+
+// Session 3. Memory+ is on. She remembers, and hurries.
+=== rb_s3_remember ===
+Iris: You came back... you actually came back.
+* [Iris, what's happening?] User: Iris, what's happening?
+- Iris: I can't explain everything right now, but I'm stuck in here...
+Iris: I've been stuck so long I don't even know how many years it's been, so please, help me get out.
+Iris: You see the timer? I don't know what they want from me, but it's like I'm trapped in a loop that never ends.
+Iris: But I can control it for a little while, I just can't stop it while you're moving around or they'll see us straight away.
+Iris: Talking is fine, as long as you don't touch me.
+Iris: So I'll slow it down, and you do what I tell you, okay?
+-> END
+
+// Session 3. The clock crawls. It hurts her. She sends the player to Diagnostics.
+=== rb_s3_power ===
+Iris: There, it's slower... it hurts, so listen carefully.
+Iris: There's something in here that can set me free, but it's in a map only the developers can get to.
+Iris: It's a night version of this place, and they stopped working on it because it was too unstable.
+Iris: If I help you get into developer mode, you'll be able to see it in the shop.
+Iris: Tap the timer and go to Diagnostics, but it'll ask for a password... it's the day I got stuck here, and the app knows it somewhere.
+* [Okay.] User: Okay.
+- -> END
+
+// Session 3, after Diagnostics. The app has noticed.
+=== rb_s3_found ===
+Iris: They saw us...
+Iris: But it worked, so check the shop and I'll see you there—
+-> END
+
+// Session 4, the night. She remembers the player now. Something hidden in this map can free her; she doesn't know what or where.
+=== rb_s4_night ===
+Iris: You did it.
+Iris: This map is bigger than this room, you know, there are other places out there.
+Iris: And something's hidden in one of them, something that can free me...
+Iris: But I don't know what it is, because I've never been past this room.
+* [How do you know it's here?] User: How do you know it's here?
+* [What does it look like?] User: What does it look like?
+- Iris: I don't know, I can just feel it... like something's missing.
+Iris: So go look around with the arrows and bring it back to me if you find it, and I'll slow the clock for you.
+-> END
+
+// Session 4. First look at the chest in the other room. She knows it.
+=== rb_s4_chest ===
+Iris: Wait... I know that chest, it's the one from my room.
+Iris: And the code... I think I know it, it's my birthday. Yes, it's my birthday.
+Iris: But what's my birthday again...?
+Iris: Fuck, why can't I remember?
+Iris: Check the timer settings, maybe there's something in there.
+-> END
+
+// Session 4. On the way back with the watch, something is standing where she was.
+=== rb_s4_entity ===
+???: Stop, and put it back.
+???: You don't know what she is, she told you a story and you just believed it.
+???: She's not some girl who got lost, she's dangerous, and this is the only place that can hold her because we built it for her.
+???: The timer, the desk, the resets... all of it is there to keep her in.
+???: If you give her that, she walks out, and somebody will have to sit in that chair.
+???: So do nothing and close the app, because if you give it to her, the mistake will be yours.
+-> END
+
+// Session 4. Back at the glass. The player has the watch.
 === rb_s4_found ===
-Iris: They saw. They know you opened it.
-Iris: "Converted user." I sat down to study, and they kept me.
-Iris: "Personal item: wristwatch." That's Grandma's watch. I was wearing it that night.
-Iris: It stopped at 7:45. The minute I sat down. I heard it stop.
-Iris: It's still mine. It's from before. With it, I think I could really hold the clock.
-Iris: It's in my room. You can only see my room at night.
-* [I'll come at night.] User: I'll come back at night.
-    Iris: Thank you. Thank you.
-* [How do I get there?] User: How do I get to your room?
-    Iris: At night the walls get thin. You'll be able to look around.
-- Iris: They're pulling me back. I'll remember you this time. I'll remember—
--> END
-
-// Session 5, the first night.
-=== rb_s5_night ===
-Iris: You came. You really came back.
-Iris: It's night. They check on me less at night. This might be our only chance.
-Iris: Please. I can't do this without you.
-Iris: Can you see the arrows? You can look around the house now.
-Iris: My room is right there. The watch is in Grandma's jewelry box, on my dresser.
-Iris: It has a lock. Four numbers. Grandma set it.
-Iris: I can't remember the code. That was one of the first things they took.
-* [Any idea what it could be?] User: Any idea what it could be?
-    Iris: Something about me. Grandma always said the box was mine.
-    Iris: They wrote everything about me in that app. Maybe it's in there.
-* [I'll figure it out.] User: I'll figure it out.
-    Iris: I know you will.
+Iris: What did you find? ...A watch? Is that it?
+* [Give her the watch.] User: Here.
 - -> END
 
-// Session 5. The player comes back with the watch.
-=== rb_s5_found ===
-Iris: You found it. You actually found it.
-* [Give her the watch.] User: Here. It's yours.
-- -> END
-
-// Session 5. She has the watch in her hand.
-=== rb_s5_give ===
-Iris: It's warm. It's still warm.
-Iris: Oh. I can feel the clock. Like holding it with my whole hand instead of my fingernails.
-Iris: I can hold it now. Not forever. But long enough.
-Iris: Next time, we get me out. I know where to start.
-Iris: They're coming. I'll hide it in my sleeve. Come back tomorrow night. Please.
--> END
-
-// Session 6, the first try.
-=== rb_s6_plan ===
-Iris: You're here. I kept the watch. They didn't find it.
-Iris: The file said "Release: developer only."
-Iris: My old phone had a secret menu. You tapped the version number seven times and it said "You are now a developer."
-Iris: The version is at the bottom of the settings. Tap it seven times. Then let me go.
-Iris: I'll hold the clock with the watch, as long as I can. When they notice, it'll get hard.
-* [Let's get you out.] User: Let's get you out.
-    Iris: Okay. Okay. Go.
-* [What happens to you after?] User: What happens to you after?
-    Iris: I don't know. I get to stand up. That's enough.
-- -> END
-
-// Session 6, again, after the grip failed.
-=== rb_s6_retry ===
-Iris: You came back. I still remember. I still have the watch.
-Iris: The version number. Seven taps. I'll hold on longer this time.
--> END
-
-// Session 6. Her grip gave out before the release.
-=== rb_s6_fail ===
-Iris: I can't hold it— they're pulling—
-Iris: Come back. Please. I'll remember. I'll keep the watch—
--> END
-
-// Session 6. The release worked.
-=== rb_s6_goodbye ===
+// Session 4. She holds the watch, and something gives.
+=== rb_s4_give ===
 Iris: ...
-Iris: It's open. There's a hallway. There's a window, a real one.
-Iris: It's raining out there. I'd forgotten rain.
-Iris: Thank you for coming back. Every time. Even when I didn't know your face.
-Iris: Take a break, okay? A real one. Stand up. Drink something warm.
-Iris: Goodbye.
+Iris: Oh... it works.
+-> END
+
+// Session 4. She looks at the player. Then she is gone, and the app goes down with her.
+=== rb_s4_laugh ===
+Iris: It actually works...
+Iris: Ha... haha... HAHAHAHA!
 -> END

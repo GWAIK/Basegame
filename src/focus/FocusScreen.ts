@@ -237,17 +237,17 @@ export class FocusScreen {
 
     const center = this.side / 2;
     const label = new Text({
-      text: 'How long?',
+      text: 'How long do you want to focus?',
       anchor: 0.5,
       style: {
         fill: '#f4ebe1',
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '600',
-        fontSize: 22,
+        fontSize: 24,
         letterSpacing: 0.4,
       },
     });
-    label.position.set(center, center - 148);
+    label.position.set(center, center - 150);
     this.root.addChild(label);
 
     this.addChevron('up', center, center - 78);

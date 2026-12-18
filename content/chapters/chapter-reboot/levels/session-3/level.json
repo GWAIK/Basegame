@@ -2,16 +2,12 @@
   "$schema": "../../../../schemas/level.schema.json",
   "name": "Session 3",
   "startScene": "study",
-  "ambience": {
-    "file": "/shared/audio/bg_chill_guitar.wav",
-    "volume": 0.5
-  },
   "scenes": {
     "study": {
       "name": "Study",
-      "fit": "width",
+      "fit": "cover",
       "look": true,
-      "background": "/chapters/chapter-reboot/art/scenes/day-neutral.webp"
+      "background": "/chapters/chapter-reboot/art/entity-1.webp"
     }
   }
 }

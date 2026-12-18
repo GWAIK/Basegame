@@ -6,9 +6,8 @@
   "levels": [
     { "id": "session-1" },
     { "id": "session-2" },
-    { "id": "session-3" },
     {
-      "id": "session-4",
+      "id": "session-3",
       "gates": [
         {
           "requires": { "item.memory-plus": true },
@@ -18,19 +17,14 @@
       ]
     },
     {
-      "id": "session-5",
+      "id": "session-4",
       "gates": [
         {
           "requires": { "item.night-mode": true },
-          "message": "Iris is resting. Night mode lets you focus after dark. Find it in the shop."
+          "message": "This session is under maintenance due to a malfunction. We apologize for the inconvenience. Night (beta) sessions remain available (see Shop)."
         }
       ]
     },
-    {
-      "id": "session-6",
-      "gates": [
-        { "requires": { "rb.ending": { "!=": "released" } }, "message": "Your companion is unavailable." }
-      ]
-    }
+    { "id": "session-5", "picker": false }
   ]
 }

@@ -3,7 +3,7 @@
   "name": "Session 1",
   "startScene": "study",
   "ambience": {
-    "file": "/shared/audio/bg_chill_guitar.wav",
+    "file": "/shared/audio/pomodoro-app.m4a",
     "volume": 0.5
   },
   "scenes": {

@@ -14,6 +14,8 @@ import { COLOR, CSS } from '../theme/palette';
 
 const PLACEHOLDER_WIDTH = 1920;
 const PLACEHOLDER_HEIGHT = 1080;
+/** The menu's "?" button, in scene pixels. */
+const HELP_RADIUS = 15;
 
 /**
  * Draws one scene from a level.json: a background and characters placed in
@@ -31,6 +33,9 @@ export class StageScene extends Scene {
   private readonly handles: SceneHandles | null;
   private readonly compactMenu: boolean;
   private lookSlideX = 0;
+  /** The "?" beside the menu tagline. Null on every other scene. */
+  private helpButton: Graphics | null = null;
+  private helpHot = false;
   private fitMode: SceneFit;
   private backgroundPath: string | null;
 
@@ -119,7 +124,43 @@ export class StageScene extends Scene {
       this.addCharacter(character, characterImages[index]);
     });
     this.addTexts();
+    this.addHelpButton();
     this.layout();
+  }
+
+  /** Screen point on the menu's "?" button. Lights it up while the pointer is on it. */
+  helpAt(x: number, y: number): boolean {
+    const button = this.helpButton;
+    if (!button || this.handles?.active) {
+      return false;
+    }
+    const local = this.foregroundLayer.toLocal({ x, y }, this.root.parent?.parent ?? undefined);
+    const hit = Math.hypot(local.x - button.x, local.y - button.y) <= HELP_RADIUS + 8;
+    if (hit !== this.helpHot) {
+      this.helpHot = hit;
+      drawHelpButton(button, hit);
+    }
+    return hit;
+  }
+
+  /** A small "?" right of the menu tagline (text 1), for what a Pomodoro app is. */
+  private addHelpButton(): void {
+    const caption = this.textViews[1];
+    if (this.level.id !== 'menu' || this.definition.id !== 'main' || !caption) {
+      return;
+    }
+    const button = new Graphics();
+    drawHelpButton(button, false);
+    const mark = new Text({
+      text: '?',
+      anchor: 0.5,
+      style: { fill: CSS.ink, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 19 },
+    });
+    mark.position.set(0, 0);
+    button.addChild(mark);
+    button.position.set(caption.x + caption.width / 2 + HELP_RADIUS + 14, caption.y);
+    this.helpButton = button;
+    this.foregroundLayer.addChild(button);
   }
 
   /** Lays out every frame, so live camera tuning in the editor dock applies at once. */
@@ -294,9 +335,8 @@ function createBackgroundPlaceholder(isMenu: boolean, compactMenu: boolean): Con
     }
 
     const cardWidth = 640;
-    const cardTop = compactMenu ? 340 : 284;
-    const cardHeight = compactMenu ? 396 : 508;
-    const dividerY = compactMenu ? 472 : 400;
+    const cardTop = compactMenu ? 326 : 270;
+    const cardHeight = compactMenu ? 432 : 544;
 
     // A printed card: hard ink shadow, ink outline, small corners.
     const shadow = new Graphics();
@@ -308,18 +348,30 @@ function createBackgroundPlaceholder(isMenu: boolean, compactMenu: boolean): Con
       .fill({ color: COLOR.paper })
       .stroke({ color: COLOR.ink, width: 4 });
 
-    // Ledger rule under the title: ink, then red pen.
-    const divider = new Graphics();
-    divider.rect(960 - cardWidth / 2 + 56, dividerY, cardWidth - 112, 4).fill({ color: COLOR.ink });
-    divider.rect(960 - cardWidth / 2 + 56, dividerY + 10, cardWidth - 112, 2).fill({ color: COLOR.accent });
-
-    root.addChild(glow, shadow, card, divider);
+    root.addChild(glow, shadow, card);
   }
   return root;
 }
 
 function createSceneText(item: TextDef, isMenu: boolean): Text {
   const isTimer = /^\d{2}:\d{2}$/.test(item.text.trim());
+  if (isMenu && item.size < 24) {
+    // A small caption on the menu card, like a tagline printed under a logo.
+    const caption = new Text({
+      text: item.text,
+      anchor: 0.5,
+      style: {
+        fill: CSS.muted,
+        fontFamily: GAME_FONTS.mono,
+        fontWeight: '600',
+        fontSize: item.size,
+        align: 'center',
+        letterSpacing: 4,
+      },
+    });
+    caption.position.set(item.x, item.y);
+    return caption;
+  }
   const text = new Text({
     text: item.text,
     anchor: 0.5,
@@ -343,4 +395,16 @@ function createCharacterPlaceholder(): Graphics {
   figure.circle(0, -18, 22).fill(0xe7e1d6);
   figure.pivot.set(0, 18);
   return figure;
+}
+
+/** Yellow, because it can be clicked: a round sticker with a hard ink shadow. Pressed in when hot. */
+function drawHelpButton(button: Graphics, hot: boolean): void {
+  const lift = hot ? 1 : 0;
+  button.clear();
+  button.circle(3 - lift, 3 - lift, HELP_RADIUS).fill({ color: COLOR.ink });
+  button.circle(lift, lift, HELP_RADIUS).fill({ color: hot ? COLOR.actionHot : COLOR.action }).stroke({ color: COLOR.ink, width: 2.5 });
+  const mark = button.children[0];
+  if (mark) {
+    mark.position.set(lift, lift + 1);
+  }
 }

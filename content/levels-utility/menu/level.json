@@ -2,65 +2,133 @@
   "$schema": "../../schemas/level.schema.json",
   "name": "Menu",
   "startScene": "main",
+  "ambience": {
+    "file": "/shared/audio/iris-welcome.m4a",
+    "volume": 0.5
+  },
   "scenes": {
     "main": {
       "name": "Main",
       "fit": "cover",
       "look": true,
       "texts": [
-        { "text": "Focus Together with Iris", "x": 960, "y": 364, "size": 48 }
+        {
+          "text": "Focus Together with Iris",
+          "x": 960,
+          "y": 350,
+          "size": 48
+        },
+        {
+          "text": "A POMODORO APP",
+          "x": 960,
+          "y": 404,
+          "size": 17
+        }
       ],
       "triggers": [
         {
           "id": "play",
           "once": false,
           "label": "Start Focus",
+          "requires": {
+            "rb.gone": false
+          },
           "x": 960,
-          "y": 594,
+          "y": 622,
           "width": 340,
           "height": 78,
           "actions": [
-            { "sound": "/shared/audio/click.wav", "volume": 0.7 },
-            { "focus": true }
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "focus": true
+            }
+          ]
+        },
+        {
+          "id": "play-alone",
+          "once": false,
+          "label": "Play",
+          "requires": {
+            "rb.gone": true
+          },
+          "x": 960,
+          "y": 566,
+          "width": 300,
+          "height": 78,
+          "actions": [
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "focus": true
+            }
           ]
         },
         {
           "id": "shop",
           "once": false,
           "label": "Shop",
+          "requires": {
+            "rb.gone": false
+          },
           "x": 968,
-          "y": 476,
+          "y": 510,
           "width": 230,
           "height": 84,
           "actions": [
-            { "sound": "/shared/audio/click.wav", "volume": 0.7 },
-            { "shop": true }
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "shop": true
+            }
           ]
         },
         {
           "id": "settings",
           "once": false,
           "label": "Settings",
+          "requires": {
+            "rb.gone": false
+          },
           "x": 908,
-          "y": 704,
+          "y": 730,
           "width": 68,
           "height": 68,
           "actions": [
-            { "sound": "/shared/audio/click.wav", "volume": 0.7 },
-            { "go": "settings" }
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "go": "settings"
+            }
           ]
         },
         {
           "id": "quit",
           "once": false,
           "label": "Quit",
+          "requires": {
+            "rb.gone": false
+          },
           "x": 1012,
-          "y": 704,
+          "y": 730,
           "width": 68,
           "height": 68,
           "actions": [
-            { "sound": "/shared/audio/click.wav", "volume": 0.7 },
-            { "quit": true }
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "quit": true
+            }
           ]
         }
       ]
@@ -70,7 +138,12 @@
       "fit": "cover",
       "look": true,
       "texts": [
-        { "text": "Settings", "x": 960, "y": 364, "size": 48 }
+        {
+          "text": "Settings",
+          "x": 960,
+          "y": 364,
+          "size": 48
+        }
       ],
       "triggers": [
         {
@@ -82,8 +155,13 @@
           "width": 380,
           "height": 68,
           "actions": [
-            { "sound": "/shared/audio/click.wav", "volume": 0.7 },
-            { "fullscreen": true }
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "fullscreen": true
+            }
           ]
         },
         {
@@ -95,8 +173,13 @@
           "width": 72,
           "height": 72,
           "actions": [
-            { "sound": "/shared/audio/click.wav", "volume": 0.7 },
-            { "go": "main" }
+            {
+              "sound": "/shared/audio/click.wav",
+              "volume": 0.7
+            },
+            {
+              "go": "main"
+            }
           ]
         }
       ]

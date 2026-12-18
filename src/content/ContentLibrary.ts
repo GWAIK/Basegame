@@ -251,9 +251,6 @@ export class ContentLibrary {
   }
 
   private checkLock(level: LevelDef, lock: LevelLockDef, where: string, problems: ContentProblems): void {
-    if (lock.panel) {
-      this.checkAsset(level.id, lock.panel, `${where}.panel`, problems);
-    }
     for (const [moment, cue] of Object.entries(lock.sounds)) {
       if (cue) {
         this.checkAsset(level.id, cue.file, `${where}.sounds.${moment}`, problems);
@@ -443,7 +440,7 @@ function loadChapters(levels: readonly LevelDef[], problems: ContentProblems): C
       file,
       levels: levels
         .filter((level) => level.chapterId === id)
-        .map((level) => ({ levelId: level.id, gates: [] })),
+        .map((level) => ({ levelId: level.id, gates: [], picker: true })),
     });
   }
   chapters.sort((a, b) => a.number - b.number || a.id.localeCompare(b.id));

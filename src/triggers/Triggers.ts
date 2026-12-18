@@ -457,7 +457,7 @@ function drawButton(trigger: TriggerDef, hovered: boolean): Container {
   const { left, top } = edgesOf(trigger);
   const id = trigger.id.toLowerCase();
   const isIconOnly = Math.abs(trigger.width - trigger.height) <= 24 && trigger.width <= 120;
-  const isPrimary = id === 'play' || (trigger.label ?? '').toLowerCase().includes('focus');
+  const isPrimary = id === 'play' || id.startsWith('play-') || (trigger.label ?? '').toLowerCase().includes('focus');
 
   if (id.includes('shop') && !isIconOnly) {
     return drawShopWithLabel(trigger, hovered, left);

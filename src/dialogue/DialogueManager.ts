@@ -110,7 +110,12 @@ export class DialogueManager {
     if (!this.choosing) {
       return;
     }
-    this.choose(this.box.selection);
+    this.pick(this.box.selection);
+  }
+
+  /** Picks a reply by its index (a click, or a digit key). */
+  pick(index: number): void {
+    this.choose(index);
   }
 
   /** Highlights the reply under the pointer. Returns whether the pointer is on one. */
@@ -192,7 +197,7 @@ export class DialogueManager {
     if (this.choosing) {
       const index = this.box.choiceAt(x, y);
       if (index !== null) {
-        this.choose(index);
+        this.pick(index);
       }
       return;
     }

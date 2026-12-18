@@ -36,6 +36,10 @@
             "type": "string",
             "description": "Level folder name inside levels/, such as level-1."
           },
+          "picker": {
+            "type": "boolean",
+            "description": "false: Start Focus opens this level at once, with no timer picker. Defaults to true."
+          },
           "gates": {
             "type": "array",
             "description": "Checked in order before Start Focus opens this level. The first one that fails shows its message instead.",

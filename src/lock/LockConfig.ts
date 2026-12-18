@@ -11,20 +11,18 @@ export const LOCK_DEFAULT_SOUNDS: LockSounds = {
   close: { file: '/shared/audio/click.wav', volume: 0.5 },
 };
 
-/** Live values for the lock panel. Sizes are fractions of the panel width unless noted. */
+/** Live values for the padlock. Sizes are fractions of the padlock width unless noted. */
 export const LOCK_CONFIG = {
-  /** Milliseconds the solved panel stays up before it closes by itself. */
-  solveHoldMs: 1100,
-  /** Milliseconds a wheel's value grows after it turns. */
-  pulseMs: 150,
-  /** Extra scale at the start of that pulse. */
-  pulseScale: 0.22,
-  /** Widest the panel gets, in screen pixels. */
-  maxWidth: 640,
-  /** Height of the panel against its width. */
-  aspect: 0.66,
-  /** Most wheels a lock can have. More would not fit the panel. */
+  /** Milliseconds the open padlock stays up before it closes by itself. */
+  solveHoldMs: 1300,
+  /** Milliseconds the shackle takes to spring open. */
+  springMs: 260,
+  /** Milliseconds a wheel takes to roll to its next value. */
+  pulseMs: 140,
+  /** Widest the padlock body gets, in screen pixels. */
+  maxWidth: 460,
+  /** Height of the body against its width. */
+  aspect: 0.62,
+  /** Most wheels a lock can have. More would not fit the padlock. */
   maxWheels: 6,
-  hint: 'Click the arrows to turn each wheel.',
-  solvedHint: 'Unlocked',
 };

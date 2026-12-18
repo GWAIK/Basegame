@@ -264,6 +264,7 @@ export class DialogueBox {
     const gap = 22;
     let cursor = 0;
     this.choiceRows.forEach((row, index) => {
+      row.visible = true;
       cursor += layoutChoice(row, width, cursor, index === this.selectedChoice) + gap;
     });
     const height = Math.max(0, cursor - gap);

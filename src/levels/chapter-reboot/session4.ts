@@ -38,7 +38,7 @@ const HINTS: Readonly<Record<number, readonly [before: string, after: string]>> 
  * Session 4, the night (beta). Iris is at the glass: the map is bigger than her room, and something
  * hidden in it can free her. She does not know what, or where. She slows the clock and the side
  * arrows look around the house. The other room has a chest with a four-number padlock: her birthday,
- * Apr 17, highlighted on her page in the settings. Inside, an old watch.
+ * Nov 18, highlighted on her page in the settings. Inside, an old watch.
  * Coming back with the watch, the player finds something else in the way (entity-2), telling them not to.
  * Then the watch goes to Iris. It works: she laughs, she is gone, and the app crashes into the new menu.
  */

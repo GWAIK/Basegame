@@ -35,9 +35,9 @@ export class ContentProblems {
 type Json = Record<string, unknown>;
 
 const LEVEL_KEYS = ['$schema', 'name', 'startScene', 'timer', 'scenes', 'ambience', 'locks'];
-const CHAPTER_KEYS = ['$schema', 'name', 'levels'];
-const CHAPTER_LEVEL_KEYS = ['id', 'gates'];
-const GATE_KEYS = ['requires', 'message'];
+const CHAPTER_KEYS = ['$schema', 'name', 'intro', 'titleCard', 'shopByStory', 'levels'];
+const CHAPTER_LEVEL_KEYS = ['id', 'gates', 'picker'];
+const GATE_KEYS = ['requires', 'message', 'glitch'];
 const TIMERS: readonly TimerKind[] = ['countdown', 'racing', 'none'];
 const COMPARE_OPS: readonly CompareOp[] = ['==', '!=', '>', '>=', '<', '<='];
 const SCENE_KEYS = [
@@ -57,7 +57,7 @@ const CUE_KEYS = ['file', 'volume'];
 const TRIGGER_KEYS = ['id', 'label', 'once', 'requires', 'x', 'y', 'width', 'height', 'actions'];
 const TEXT_KEYS = ['text', 'x', 'y', 'size'];
 const SHAKE_KEYS = ['intensity', 'duration'];
-const LOCK_KEYS = ['title', 'values', 'combination', 'start', 'panel', 'sounds', 'onSolved'];
+const LOCK_KEYS = ['title', 'values', 'combination', 'start', 'sounds', 'onSolved'];
 const LOCK_SOUND_KEYS = ['change', 'solve', 'open', 'close'] as const;
 const ACTION_KINDS = [
   'sound',
@@ -521,6 +521,7 @@ export function parseChapter(
       levels.push({
         levelId: `${id}/${localId}`,
         gates: parseGates(level.gates, `${where}.gates`, problems),
+        picker: level.picker !== false,
       });
     });
   }
@@ -530,6 +531,9 @@ export function parseChapter(
     number: chapterNumber(id),
     title: chapterTitle(id),
     name: optionalString(raw, 'name', file, problems) ?? '',
+    intro: optionalString(raw, 'intro', file, problems),
+    titleCard: raw.titleCard !== false,
+    shopByStory: raw.shopByStory === true,
     file,
     levels,
   };
@@ -556,7 +560,7 @@ function parseGates(raw: unknown, where: string, problems: ContentProblems): Cha
       problems.add(gateWhere, '"requires" needs at least one test');
       return;
     }
-    gates.push({ requires, message: optionalString(item, 'message', gateWhere, problems) });
+    gates.push({ requires, message: optionalString(item, 'message', gateWhere, problems), glitch: item.glitch === true });
   });
   return gates;
 }
@@ -671,7 +675,6 @@ function parseLock(id: string, raw: unknown, where: string, problems: ContentPro
     values,
     combination,
     start,
-    panel: optionalString(raw, 'panel', where, problems),
     sounds: parseLockSounds(raw.sounds, `${where}.sounds`, problems),
     onSolved: parseActions(raw.onSolved, `${where}.onSolved`, problems),
   };

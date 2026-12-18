@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schemas/level.schema.json",
+  "name": "Iris's place",
+  "startScene": "desk",
+  "scenes": {
+    "desk": {
+      "name": "Desk",
+      "fit": "width",
+      "look": true,
+      "background": "/chapters/chapter-reboot/art/scenes/user-hand.webp"
+    }
+  }
+}

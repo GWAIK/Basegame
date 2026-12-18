@@ -1,5 +1,6 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
+import { COLOR, CSS, drawActionButton, SHADOW } from '../theme/palette';
 
 type Choice = 'ok' | 'cancel';
 type Mode = 'off' | 'choose' | 'black' | 'wall';
@@ -236,17 +237,17 @@ export class FocusScreen {
 
     const center = this.side / 2;
     const label = new Text({
-      text: 'How long?',
+      text: 'How long do you want to focus?',
       anchor: 0.5,
       style: {
         fill: '#f4ebe1',
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '600',
-        fontSize: 22,
+        fontSize: 24,
         letterSpacing: 0.4,
       },
     });
-    label.position.set(center, center - 148);
+    label.position.set(center, center - 150);
     this.root.addChild(label);
 
     this.addChevron('up', center, center - 78);
@@ -274,18 +275,19 @@ export class FocusScreen {
     const buttonY = center + 140;
     const hot = this.hover === 'ok';
     const button = new Graphics();
-    button.roundRect(buttonX, buttonY, buttonW, buttonH, 26).fill({ color: hot ? 0xc86646 : 0xd97757 });
+    drawActionButton(button, buttonX, buttonY, buttonW, buttonH, 26, hot);
     const caption = new Text({
       text: 'OK',
       anchor: 0.5,
       style: {
-        fill: '#fffaf5',
+        fill: CSS.ink,
         fontFamily: GAME_FONTS.cozy,
         fontWeight: '700',
         fontSize: 22,
       },
     });
-    caption.position.set(center, buttonY + buttonH / 2);
+    const sink = hot ? SHADOW - 1 : 0;
+    caption.position.set(center + sink, buttonY + buttonH / 2 + sink);
     this.root.addChild(button, caption);
     this.hits.push({ id: 'ok', x: buttonX, y: buttonY, width: buttonW, height: buttonH });
   }
@@ -313,10 +315,10 @@ export class FocusScreen {
     const size = 44;
     const hot = this.hover === id;
     const mark = new Graphics();
-    const color = hot ? 0xfffaf5 : 0xf4ebe1;
+    const color = hot ? COLOR.actionHot : COLOR.action;
     const tip = id === 'up' ? -10 : 10;
     const base = id === 'up' ? 8 : -8;
-    mark.poly([x - 12, y + base, x + 12, y + base, x, y + tip]).fill({ color, alpha: hot ? 1 : 0.72 });
+    mark.poly([x - 12, y + base, x + 12, y + base, x, y + tip]).fill({ color });
     this.root.addChild(mark);
     this.hits.push({ id, x: x - size / 2, y: y - size / 2, width: size, height: size });
   }

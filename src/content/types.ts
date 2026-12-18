@@ -72,7 +72,7 @@ export type ActionDef =
 /**
  * A click box. x and y are its center, in pixels of the background.
  * A click runs its actions. A label draws a button; without one the box stays invisible.
- * once removes the box after that click. The debug panel can draw every box.
+ * once removes the box after that click. The editor dock (Shift+F6) can draw every box.
  */
 export interface TriggerDef {
   id: string;
@@ -122,12 +122,12 @@ export interface LevelLockDef extends LockDef {
 export interface LevelDef {
   /**
    * Unique across the game. "chapter-1/level-2" for a level inside a chapter,
-   * the folder name ("menu") for a level in content/levels.
+   * the folder name ("menu") for a level in content/levels-utility.
    */
   id: string;
   /** The folder name, such as "level-2". Unique inside its chapter. */
   localId: string;
-  /** The chapter folder name, or null for the menu and test levels in content/levels. */
+  /** The chapter folder name, or null for the menu and test levels in content/levels-utility. */
   chapterId: string | null;
   /** Folder that relative asset paths start from, such as /content/chapters/chapter-1/levels/level-2. */
   dir: string;
@@ -150,6 +150,8 @@ export interface LevelDef {
 export interface ChapterGate {
   requires: readonly Requirement[];
   message: string | null;
+  /** Show the message as big glitching words on black instead of a card. */
+  glitch: boolean;
 }
 
 /** One entry of chapter.json "levels". levelId is the full id, such as "chapter-1/level-1". */
@@ -157,6 +159,8 @@ export interface ChapterLevelDef {
   levelId: string;
   /** Checked in order. The first one that fails stops Start Focus with its message. */
   gates: readonly ChapterGate[];
+  /** false: Start Focus opens the level at once, with no title card and no timer picker. */
+  picker: boolean;
 }
 
 export interface ChapterDef {
@@ -167,6 +171,18 @@ export interface ChapterDef {
   title: string;
   /** Big line on the title card. */
   name: string;
+  /**
+   * Knot played on black before the menu, the first time the game opens on this chapter.
+   * null when the chapter has none.
+   */
+  intro: string | null;
+  /** False skips the "Chapter N" card, for a chapter that must not look like a game yet. */
+  titleCard: boolean;
+  /**
+   * True: finishing a day does not open the shop. A level script opens it
+   * (state "shop.unlocked") when the story asks for it.
+   */
+  shopByStory: boolean;
   file: string;
   /**
    * In play order. Each finished focus day moves one step forward,

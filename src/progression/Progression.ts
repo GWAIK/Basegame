@@ -5,11 +5,16 @@ import type { GameState } from '../state/GameState';
 
 /** What Start Focus does next. */
 export type FocusPlan =
-  | { kind: 'level'; chapter: ChapterDef; level: LevelDef }
-  | { kind: 'blocked'; message: string }
+  | { kind: 'level'; chapter: ChapterDef; level: LevelDef; picker: boolean }
+  | { kind: 'blocked'; message: string; glitch: boolean }
   | { kind: 'none' };
 
 const BLOCKED_FALLBACK = 'Not yet.';
+/**
+ * The chapter a new game starts on. A missing folder falls back to the first chapter.
+ * The editor dock (State tab) switches chapters.
+ */
+export const START_CHAPTER = 'chapter-reboot';
 
 /**
  * Which level Start Focus opens, read from the current chapter's chapter.json.
@@ -26,7 +31,7 @@ export class Progression {
 
   get chapter(): ChapterDef | null {
     const id = this.state.text('chapter');
-    return (id ? this.content.chapter(id) : null) ?? this.content.firstChapter;
+    return (id ? this.content.chapter(id) : null) ?? this.content.chapter(START_CHAPTER) ?? this.content.firstChapter;
   }
 
   get shopUnlocked(): boolean {
@@ -47,11 +52,11 @@ export class Progression {
     const entry = chapter.levels[index];
     for (const gate of entry.gates) {
       if (!meetsAll(this.state, gate.requires)) {
-        return { kind: 'blocked', message: gate.message ?? BLOCKED_FALLBACK };
+        return { kind: 'blocked', message: gate.message ?? BLOCKED_FALLBACK, glitch: gate.glitch };
       }
     }
     const level = this.content.level(entry.levelId);
-    return level ? { kind: 'level', chapter, level } : { kind: 'none' };
+    return level ? { kind: 'level', chapter, level, picker: entry.picker } : { kind: 'none' };
   }
 
   /** Records a finished focus day. Returns true the first time the shop unlocks. */
@@ -60,6 +65,10 @@ export class Progression {
     if (chapter) {
       this.state.add(`day.${chapter.id}`, 1);
     }
+    if (chapter?.shopByStory) {
+      // The story opens the shop itself.
+      return false;
+    }
     const unlockedNow = !this.shopUnlocked;
     this.state.set('shop.unlocked', true);
     return unlockedNow;
@@ -67,11 +76,20 @@ export class Progression {
 
   /** The chapter's title card plays the first time Start Focus opens it. */
   needsTitleCard(chapter: ChapterDef): boolean {
-    return !this.state.flag(`seen.${chapter.id}`);
+    return chapter.titleCard && !this.state.flag(`seen.${chapter.id}`);
   }
 
   markTitleCardSeen(chapter: ChapterDef): void {
     this.state.set(`seen.${chapter.id}`, true);
+  }
+
+  /** The chapter's intro plays on black before the menu, once. */
+  needsIntro(chapter: ChapterDef): boolean {
+    return chapter.intro !== null && !this.state.flag(`intro.${chapter.id}`);
+  }
+
+  markIntroSeen(chapter: ChapterDef): void {
+    this.state.set(`intro.${chapter.id}`, true);
   }
 
   /** The next Start Focus opens this chapter, from its day count. False if it does not exist. */

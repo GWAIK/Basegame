@@ -1,0 +1,17 @@
+{
+  "$schema": "../../../../schemas/level.schema.json",
+  "name": "Session 2",
+  "startScene": "study",
+  "ambience": {
+    "file": "/shared/audio/pomodoro-app.m4a",
+    "volume": 0.5
+  },
+  "scenes": {
+    "study": {
+      "name": "Study",
+      "fit": "width",
+      "look": true,
+      "background": "/chapters/chapter-reboot/art/scenes/day-neutral.webp"
+    }
+  }
+}

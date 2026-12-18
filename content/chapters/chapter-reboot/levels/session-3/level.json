@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../schemas/level.schema.json",
+  "name": "Session 3",
+  "startScene": "study",
+  "scenes": {
+    "study": {
+      "name": "Study",
+      "fit": "cover",
+      "look": true,
+      "background": "/chapters/chapter-reboot/art/entity-1.webp"
+    }
+  }
+}

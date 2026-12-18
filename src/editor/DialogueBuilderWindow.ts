@@ -1,8 +1,10 @@
+import { iconButton } from './dockUi';
+
 /**
  * Dialogue builder over the game view. The dev editor opens and closes it.
  * The builder stays in its own page so its styles do not restyle the game.
  */
-export function createDialogueBuilderWindow(): DialogueBuilderWindow {
+export function createDialogueBuilderWindow(onToggle: () => void = () => undefined): DialogueBuilderWindow {
   const frame = document.createElement('section');
   frame.className = 'builder-window';
   frame.hidden = true;
@@ -11,12 +13,7 @@ export function createDialogueBuilderWindow(): DialogueBuilderWindow {
   bar.className = 'builder-window-bar';
   const title = document.createElement('span');
   title.textContent = 'Dialogue Builder';
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'editor-hide';
-  close.title = 'Close';
-  close.setAttribute('aria-label', 'Close dialogue builder');
-  close.textContent = '×';
+  const close = iconButton('close', 'Close the dialogue builder', () => api.close());
   bar.append(title, close);
 
   const view = document.createElement('iframe');
@@ -54,10 +51,6 @@ export function createDialogueBuilderWindow(): DialogueBuilderWindow {
     frame.style.height = `${height}px`;
   };
 
-  close.addEventListener('click', () => {
-    api.close();
-  });
-
   bindDrag(bar, frame, clamp);
   bindResize(resize, frame, clamp);
   window.addEventListener('resize', () => {
@@ -79,10 +72,12 @@ export function createDialogueBuilderWindow(): DialogueBuilderWindow {
       frame.hidden = false;
       open = true;
       clamp();
+      onToggle();
     },
     close: () => {
       frame.hidden = true;
       open = false;
+      onToggle();
     },
     toggle: () => {
       if (open) {

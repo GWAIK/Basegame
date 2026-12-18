@@ -176,7 +176,7 @@ export function exportStory(story: Story): InkFile[] {
   const levels = story.levels.slice().sort((a, b) => a.chapter - b.chapter || a.number - b.number);
   const storyLines = [
     ...exportVars(story.facts),
-    // Hand-written knots the game calls directly (focus_begin, focus_end). Never written by the builder.
+    // Hand-written knots the game calls directly. Never written by the builder.
     "INCLUDE session.ink",
   ];
   const files: InkFile[] = [{ path: "story/story.ink", contents: `${storyLines.join("\n")}\n` }];

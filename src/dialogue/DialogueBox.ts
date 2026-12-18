@@ -1,15 +1,25 @@
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
 import { DIALOGUE_CONFIG } from './DialogueConfig';
+import { COLOR, CSS, RADIUS } from '../theme/palette';
 
 const CHOICE_WIDTH = 820;
-const CHOICE_RED = 0xb01e2c;
+/** Darkens the whole scene while the replies are up, so white text reads on any background. */
+const CHOICE_DIM_ALPHA = 0.45;
+/** Plate under the replies that are not highlighted. */
+const CHOICE_PLATE = 0x120d0b;
+const CHOICE_PLATE_ALPHA = 0.72;
+/** Soft dark plate behind a spoken line, so white words read on a bright room. */
+const LINE_PLATE = 0x0d0907;
+const LINE_PLATE_ALPHA = 0.58;
+const LINE_PLATE_PAD_X = 26;
+const LINE_PLATE_PAD_Y = 18;
 const NAME_GAP = 10;
 const TEXT_GAP = 12;
 
 /**
  * Screen-space dialogue. Parent it to the UI layer, not the camera world.
- * A spoken line is a portrait, a name, a rule, and the text, with no plate behind the words.
+ * A spoken line is a portrait, a name, a rule, and the text, on a soft dark plate.
  * Choices stay as their own list. The game hit-tests them from the click position.
  */
 export class DialogueBox {
@@ -19,6 +29,8 @@ export class DialogueBox {
   private readonly portraitMask = new Graphics();
   private readonly portraitSprite = new Sprite(Texture.EMPTY);
   private readonly rule = new Graphics();
+  private readonly plate = new Graphics();
+  private readonly choiceDim = new Graphics();
   private readonly speaker: Text;
   private readonly body: Text;
   private readonly choiceRows: Container[] = [];
@@ -31,7 +43,7 @@ export class DialogueBox {
     this.speaker = new Text({
       text: '',
       style: {
-        fill: '#f0b429',
+        fill: CSS.speaker,
         fontFamily: GAME_FONTS.display,
         fontStyle: 'italic',
         fontWeight: '700',
@@ -58,7 +70,8 @@ export class DialogueBox {
     this.portrait.visible = false;
     this.portrait.eventMode = 'none';
 
-    this.root.addChild(this.portrait, this.speaker, this.rule, this.body);
+    this.choiceDim.visible = false;
+    this.root.addChild(this.choiceDim, this.plate, this.portrait, this.speaker, this.rule, this.body);
     this.root.visible = false;
     this.root.eventMode = 'none';
     ui.addChild(this.root);
@@ -151,7 +164,7 @@ export class DialogueBox {
     }
   }
 
-  /** Reads font, position, and the rule, so the debug panel applies while a line is up. */
+  /** Reads font, position, and the rule, so the editor dock applies while a line is up. */
   refresh(): void {
     if (this.root.visible) {
       this.layout();
@@ -170,6 +183,7 @@ export class DialogueBox {
       this.layoutChoices();
       return;
     }
+    this.choiceDim.visible = false;
 
     this.speaker.style.fontSize = DIALOGUE_CONFIG.nameSize;
     this.body.style.fontSize = DIALOGUE_CONFIG.textSize;
@@ -209,6 +223,12 @@ export class DialogueBox {
     }
 
     const boxWidth = textX + lineLength;
+    const top = hasSpeaker ? Math.min(0, this.portrait.y) : 0;
+    this.plate.clear();
+    this.plate
+      .roundRect(-LINE_PLATE_PAD_X, top - LINE_PLATE_PAD_Y, boxWidth + LINE_PLATE_PAD_X * 2, cursor - top + LINE_PLATE_PAD_Y * 2, RADIUS)
+      .fill({ color: LINE_PLATE, alpha: LINE_PLATE_ALPHA });
+    this.plate.visible = true;
     this.root.position.set((this.viewWidth - boxWidth) / 2, this.viewHeight - DIALOGUE_CONFIG.bottom - cursor);
   }
 
@@ -236,6 +256,7 @@ export class DialogueBox {
     this.speaker.visible = false;
     this.body.visible = false;
     this.rule.visible = false;
+    this.plate.visible = false;
     this.rule.clear();
     this.portrait.visible = false;
 
@@ -243,10 +264,15 @@ export class DialogueBox {
     const gap = 22;
     let cursor = 0;
     this.choiceRows.forEach((row, index) => {
+      row.visible = true;
       cursor += layoutChoice(row, width, cursor, index === this.selectedChoice) + gap;
     });
     const height = Math.max(0, cursor - gap);
-    this.root.position.set((this.viewWidth - width) / 2, (this.viewHeight - height) / 2);
+    const left = (this.viewWidth - width) / 2;
+    const top = (this.viewHeight - height) / 2;
+    this.root.position.set(left, top);
+    this.choiceDim.clear().rect(-left, -top, this.viewWidth, this.viewHeight).fill({ color: 0x000000, alpha: CHOICE_DIM_ALPHA });
+    this.choiceDim.visible = true;
   }
 }
 
@@ -280,11 +306,16 @@ function layoutChoice(row: Container, width: number, y: number, selected: boolea
   text.style.wordWrapWidth = width - textX - 16;
   const height = Math.max(46, text.height + 16);
   plate.clear();
-  plate.rect(0, 0, width, height).fill({ color: CHOICE_RED, alpha: selected ? 1 : 0 });
+  // Every reply is clickable, so every reply wears yellow: a bar when idle, the whole plate when picked.
   if (selected) {
+    plate.rect(0, 0, width, height).fill({ color: COLOR.action });
     const mid = height / 2;
-    plate.poly([14, mid - 7, 14, mid + 7, 26, mid]).fill(0xffffff);
+    plate.poly([14, mid - 7, 14, mid + 7, 26, mid]).fill(COLOR.night);
+  } else {
+    plate.rect(0, 0, width, height).fill({ color: CHOICE_PLATE, alpha: CHOICE_PLATE_ALPHA });
+    plate.rect(0, 0, 4, height).fill({ color: COLOR.action });
   }
+  text.style.fill = selected ? CSS.ink : CSS.white;
   text.position.set(textX, (height - text.height) / 2);
   row.position.set(0, y);
   return height;

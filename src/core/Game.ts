@@ -1,4 +1,5 @@
 import { Application, BlurFilter, Container, Graphics, type Texture } from 'pixi.js';
+import { AppPanel } from '../app/AppPanel';
 import { AssetLoader } from '../assets/AssetLoader';
 import { AudioPlayer } from '../audio/AudioPlayer';
 import { Camera } from '../camera/Camera';
@@ -11,11 +12,12 @@ import { DialogueBox } from '../dialogue/DialogueBox';
 import { DialogueManager } from '../dialogue/DialogueManager';
 import { LockScreen, type LockCloseReason } from '../lock/LockScreen';
 import { LockStore } from '../lock/LockStore';
-import { isPauseKey, PAUSE_CONFIG, PAUSE_KEYS } from '../pause/PauseConfig';
+import { isPauseKey, PAUSE_CONFIG } from '../pause/PauseConfig';
 import { PauseMenu } from '../pause/PauseMenu';
 import { StageScene } from '../scenes/StageScene';
 import { FocusScreen } from '../focus/FocusScreen';
 import { dayCompleteMessage, DAY_COINS } from '../popup/dayReward';
+import { PermissionPrompt } from '../popup/PermissionPrompt';
 import { Popup } from '../popup/Popup';
 import { Progression } from '../progression/Progression';
 import { shopItem } from '../shop/catalog';
@@ -25,11 +27,17 @@ import { meetsAll } from '../state/conditions';
 import { GameState } from '../state/GameState';
 import { bindInkState } from '../state/inkBridge';
 import { LevelTimer } from '../timer/LevelTimer';
-import { LEVEL_SCRIPTS } from '../levels/registry';
+import { DEV_PRESETS, LEVEL_SCRIPTS } from '../levels/registry';
+import { POMODORO_HELP } from '../popup/pomodoroHelp';
 import type { LevelContext, LevelScript, SideArrow } from '../levels/LevelScript';
 import { LoadingScreen } from '../load/LoadingScreen';
 import { LookTransition } from '../hud/LookTransition';
+import { ScreenFx } from '../hud/ScreenFx';
 import { SideArrows } from '../hud/SideArrows';
+import { Subtitle } from '../hud/Subtitle';
+import { CoinBadge } from '../hud/CoinBadge';
+import { Onboarding } from '../onboarding/Onboarding';
+import { Toast, type ToastMessage } from '../hud/Toast';
 import { EventBus } from './EventBus';
 import type { GameEvents, SceneLocation } from './GameEvents';
 import type { Scene } from './Scene';
@@ -45,6 +53,21 @@ import type { Scene } from './Scene';
  *     ui     <- dialogue and HUD, fixed on screen
  *   pause  <- resume, settings, main menu
  */
+
+/** "allowed" or "denied" once the player has answered the camera alert. */
+const CAMERA_KEY = 'permission.camera';
+/** UI sounds (Assets/Audio/updated). */
+const SFX = {
+  click: '/shared/audio/click.wav',
+  error: '/shared/audio/error.wav',
+  popup: '/shared/audio/popup.wav',
+} as const;
+const CAMERA_REQUEST = {
+  title: '“Focus Together” Would Like to Access the Camera',
+  message: 'Your companion <g>uses the camera to see</g> when you’re at your desk, so you can focus together.',
+  refuseDeny: true,
+} as const;
+
 export class Game {
   readonly events = new EventBus<GameEvents>();
   readonly assets = new AssetLoader();
@@ -68,6 +91,18 @@ export class Game {
   private readonly focusScreen = new FocusScreen();
   private readonly chapterCard = new ChapterCard();
   private readonly popup = new Popup();
+  /** Notifications from the app, or from Iris, sliding down from the top. */
+  private readonly toast = new Toast();
+  private readonly subtitle = new Subtitle();
+  /** The wallet, always in the top-left corner. */
+  private readonly coinBadge = new CoinBadge();
+  /** First-run screens over the menu. */
+  private readonly onboarding = new Onboarding();
+  private readonly permission = new PermissionPrompt();
+  /** Restores, words on the glass, cuts to black. Drawn over the scene for level scripts. */
+  private readonly screenFx = new ScreenFx();
+  /** The settings app a level script can open over the scene. */
+  private readonly appPanel = new AppPanel();
   /** Wheels and solved flags of every lock, for this launch. */
   private readonly lockStore = new LockStore();
   private readonly lockScreen = new LockScreen(this.lockStore);
@@ -95,6 +130,10 @@ export class Game {
   private keepTimer = false;
   /** The minute ran out. Fade, narrate, then leave for the menu. */
   private sessionEnding = false;
+  /** The next goTo() starts the level script again even if the level is already open. */
+  private restartScript = false;
+  /** Counts level script starts, so an old run can tell it is no longer the live one. */
+  private scriptRun = 0;
   /** The script of the level being played, made fresh on each visit. */
   private levelScript: { levelId: string; script: LevelScript } | null = null;
   private dialogueToken = 0;
@@ -145,11 +184,19 @@ export class Game {
       this.world,
       this.lookTransition.root,
       this.levelTimer.root,
+      this.screenFx.root,
       this.shop.root,
+      this.appPanel.root,
       this.lockScreen.root,
       this.focusScreen.root,
       this.chapterCard.root,
+      this.subtitle.root,
+      // Under every card: popups and the intro cover the wallet.
+      this.coinBadge.root,
       this.popup.root,
+      this.onboarding.root,
+      this.permission.root,
+      this.toast.root,
     );
     if (loading) {
       this.screen.addChild(loading.root);
@@ -165,12 +212,13 @@ export class Game {
     this.lockScreen.onSolved = () => this.onLockSolved();
     this.lockScreen.onClose = (_key, reason) => this.onLockClose(reason);
     this.levelTimer.onChange = (remaining, previous) => this.onLevelTimerChange(remaining, previous);
-    this.popup.onDismiss = () => {
-      const url = this.content.contentAssetUrl('/shared/audio/click.wav');
-      if (url) {
-        this.audio.playSound(url, 0.7);
-      }
+    this.popup.onDismiss = () => this.playSfx(SFX.click, 0.7);
+    // Each card announces itself: the error sound for errors, the pop-up sound for the rest.
+    this.popup.onPresent = (message) => {
+      const error = message.tone === 'error' || message.glitch || message.alarm;
+      this.playSfx(error ? SFX.error : SFX.popup, error ? 0.7 : 0.6);
     };
+    this.screenFx.onError = () => this.playSfx(SFX.error, 0.7);
     this.shop.onPurchase = (itemId, bought) => {
       if (!bought) {
         return;
@@ -190,11 +238,22 @@ export class Game {
     this.app.ticker.add((ticker) => {
       if (!this.paused) {
         this.camera.update(ticker.deltaMS);
-        this.levelTimer.update(ticker.deltaMS);
+        // A card over the scene (the welcome card) holds the clock until it is closed.
+        if (!this.popup.isOpen) {
+          this.levelTimer.update(ticker.deltaMS);
+        }
         this.sideArrows.update(ticker.deltaMS);
         this.lookTransition.update(ticker.deltaMS);
         this.focusScreen.update(ticker.deltaMS);
         this.chapterCard.update(ticker.deltaMS);
+        this.toast.update(ticker.deltaMS);
+        this.subtitle.update(ticker.deltaMS);
+        this.coinBadge.update(ticker.deltaMS, this.wallet.coins, this.coinBadgeVisible());
+        this.popup.update(ticker.deltaMS);
+        this.onboarding.update(ticker.deltaMS);
+        this.permission.update(ticker.deltaMS);
+        this.screenFx.update(ticker.deltaMS);
+        this.appPanel.tick(ticker.deltaMS);
         this.lockScreen.update(ticker.deltaMS);
         this.scene?.update(ticker.deltaMS);
         this.activeScript()?.update?.(ticker.deltaMS);
@@ -212,10 +271,34 @@ export class Game {
     this.bindInput();
     await this.preloadAssets();
 
-    const level = this.requestedLevel() ?? this.content.level('menu') ?? this.content.firstLevel;
-    if (level) {
-      await this.goTo(level.id);
+    const requested = this.requestedLevel();
+    if (!requested) {
+      await this.playChapterIntro();
     }
+    if (requested) {
+      await this.devJump(requested.id);
+    } else {
+      const level = this.content.level('menu') ?? this.content.firstLevel;
+      if (level) {
+        await this.goTo(level.id);
+      }
+    }
+    this.focusScreen.close();
+  }
+
+  /**
+   * The chapter's intro on black, once, before the menu shows for the first time.
+   * The black stays up until the caller has opened the menu behind it.
+   */
+  private async playChapterIntro(): Promise<void> {
+    const chapter = this.progression.chapter;
+    if (!chapter?.intro || !this.progression.needsIntro(chapter)) {
+      return;
+    }
+    await this.focusScreen.fadeToBlack(1);
+    await wait(INTRO_BLACK_MS);
+    await this.playDialogueAndWait(chapter.intro);
+    this.progression.markIntroSeen(chapter);
   }
 
   /**
@@ -245,6 +328,8 @@ export class Game {
     const previousLevelId = this.currentLocation?.levelId ?? null;
     const keepTimer = this.keepTimer;
     this.keepTimer = false;
+    const restart = this.restartScript;
+    this.restartScript = false;
     const level = this.content.level(levelId);
     if (!level) {
       console.warn(`Level "${levelId}" not found`);
@@ -261,6 +346,7 @@ export class Game {
       this.returnToPause = null;
     }
 
+    let startingScript = false;
     const token = ++this.loadToken;
     const next = new StageScene(level, definition, this.content, this.assets, this.progression.shopUnlocked);
     next.setSpentTriggers(new Set([
@@ -283,7 +369,11 @@ export class Game {
     }
 
     this.dialogue.close();
+    this.subtitle.clear();
+    this.toast.clearGuide();
     this.lockScreen.close();
+    this.appPanel.close();
+    this.screenFx.clear();
     this.lookTransition.cancel();
     this.camera.setZoomed(false);
     if (this.scene && this.currentLocation) {
@@ -295,9 +385,10 @@ export class Game {
     this.camera.setLocked(level.id === 'menu');
     if (keepTimer) {
       this.levelTimer.setVisible(false);
-    } else if (previousLevelId !== level.id) {
+    } else if (previousLevelId !== level.id || restart) {
       this.levelTimer.enter(level.timer);
       this.startLevelScript(level);
+      startingScript = true;
     }
     if (this.focusScreen.isUpdateWall) {
       this.focusScreen.close();
@@ -306,17 +397,88 @@ export class Game {
     this.currentLocation = { levelId: level.id, sceneId: definition.id };
     this.syncSideArrows();
     this.shop.close();
+    this.shop.setChapter(this.progression.chapter?.id ?? null);
     this.shop.setOnMenu(level.id === 'menu' && this.progression.shopUnlocked);
     this.app.canvas.style.cursor = this.cursorNormal;
     this.world.addChild(next.root);
     this.events.emit('scene:enter', this.currentLocation);
     this.refreshFullscreenLabel();
+    if (previousLevelId !== level.id) {
+      // An effect from the last level (a glitch, a long sting) must not bleed into this one.
+      this.audio.stopSounds();
+      this.audio.duck(1);
+    }
     this.syncAmbience(level, definition);
 
     const entering = enterActions(definition);
     if (entering.length > 0) {
       void this.runActions(level, entering);
     }
+    if (startingScript) {
+      this.activeScript()?.start?.();
+    }
+  }
+
+  /**
+   * Dev tools only (editor dock, ?level=). Opens a level as if the player had just reached it:
+   * the day count, the shop items its gates ask for, and the chapter's story flags are set to match,
+   * and anything that level or a later one wrote is wiped. Without this, finishing a jumped-to
+   * session would count from the old day and the next Start Focus would open the wrong one.
+   * Any ending in progress (fade, report, popups) is dropped and the level script starts fresh.
+   */
+  async devJump(levelId: string): Promise<void> {
+    const level = this.content.level(levelId);
+    if (!level) {
+      console.warn(`Level "${levelId}" not found`);
+      return;
+    }
+    this.focusToken += 1;
+    this.actionToken += 1;
+    this.sessionEnding = false;
+    this.setPaused(false);
+    while (this.popup.isOpen) {
+      this.popup.dismiss();
+    }
+    this.toast.clear();
+    this.focusScreen.close();
+    this.screenFx.clear();
+    this.applyDevPreset(level.id);
+    this.restartScript = true;
+    await this.goTo(level.id);
+  }
+
+  private applyDevPreset(levelId: string): void {
+    const chapter = this.content.chapters.find((entry) => entry.levels.some((step) => step.levelId === levelId));
+    if (!chapter) {
+      return;
+    }
+    const index = chapter.levels.findIndex((step) => step.levelId === levelId);
+    this.state.set('chapter', chapter.id);
+    this.state.set(`day.${chapter.id}`, index);
+    chapter.levels.forEach((step, position) => {
+      if (position >= index) {
+        this.state.deletePrefix(`trigger.${step.levelId}/`);
+        this.state.deletePrefix(`lock.${step.levelId}/`);
+      }
+      for (const gate of step.gates) {
+        for (const requirement of gate.requires) {
+          if (position <= index) {
+            // A gate already passed: make it true.
+            if (requirement.op === '==' || requirement.op === '>=' || requirement.op === '<=') {
+              this.state.set(requirement.key, requirement.value);
+            } else if (requirement.op === '!=' && this.state.get(requirement.key) === requirement.value) {
+              this.state.delete(requirement.key);
+            }
+          } else if (requirement.key.startsWith('item.') && requirement.op === '==' && requirement.value === true) {
+            // A purchase the story asks for later: not bought yet.
+            this.state.delete(requirement.key);
+          }
+        }
+      }
+    });
+    // Enough coins for what the story asks the player to buy next.
+    this.state.set('coins', Math.max(this.wallet.coins, index * DAY_COINS));
+    DEV_PRESETS[chapter.id]?.(this.state, index);
   }
 
   private async toggleFullscreen(): Promise<void> {
@@ -428,6 +590,10 @@ export class Game {
     this.audio.setMasterVolume(volume);
   }
 
+  get masterVolume(): number {
+    return this.audio.volume;
+  }
+
   get isTimerHeld(): boolean {
     return this.levelTimer.isHeld;
   }
@@ -515,6 +681,13 @@ export class Game {
     this.focusScreen.resize(side);
     this.chapterCard.resize(side);
     this.popup.resize(side);
+    this.toast.resize(side);
+    this.subtitle.resize(side);
+    this.coinBadge.resize(side);
+    this.onboarding.resize(side);
+    this.permission.resize(side);
+    this.screenFx.resize(side);
+    this.appPanel.resize(side);
     this.loading?.resize(side);
     this.events.emit('resize', { width: side, height: side });
   }
@@ -570,8 +743,20 @@ export class Game {
         canvas.style.cursor = this.cursorNormal;
         return;
       }
+      if (this.permission.isOpen) {
+        canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.permission.hoverAt(point.x, point.y) ? 'pointer' : '');
+        return;
+      }
+      if (this.onboarding.isOpen) {
+        canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.onboarding.hoverAt(point.x, point.y) ? 'pointer' : '');
+        return;
+      }
       if (this.popup.isOpen) {
         canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.popup.hoverAt(point.x, point.y) ? 'pointer' : '');
+        return;
+      }
+      if (this.appPanel.isOpen && !this.dialogue.isActive) {
+        canvas.style.cursor = this.gameCursor(this.inScreen(point) && this.appPanel.hoverAt(point.x, point.y) ? 'pointer' : '');
         return;
       }
       if (this.shop.isOpen) {
@@ -594,6 +779,8 @@ export class Game {
         : this.dialogue.isActive
           ? null
           : this.sideArrows.hitAt(point.x, point.y)
+            || (this.inScreen(point) && this.activeScript()?.hoverAt?.(point.x, point.y))
+            || (this.inScreen(point) && this.scene instanceof StageScene && this.scene.helpAt(point.x, point.y))
             ? 'pointer'
             : (this.inScreen(point) ? (this.scene?.onPointerMove(point.x, point.y) ?? null) : null);
       canvas.style.cursor = this.gameCursor(cursor);
@@ -614,6 +801,18 @@ export class Game {
         this.dialogue.advance(point.x, point.y);
         return;
       }
+      if (this.permission.isOpen) {
+        if (this.inScreen(point)) {
+          this.permission.pointerDown(point.x, point.y);
+        }
+        return;
+      }
+      if (this.onboarding.isOpen) {
+        if (this.inScreen(point)) {
+          this.onboarding.pointerDown(point.x, point.y);
+        }
+        return;
+      }
       if (this.popup.isOpen) {
         if (this.inScreen(point)) {
           this.popup.pointerDown(point.x, point.y);
@@ -623,6 +822,12 @@ export class Game {
       if (this.focusScreen.isOpen) {
         if (this.focusScreen.isChoosing && this.inScreen(point)) {
           this.focusScreen.pointerDown(point.x, point.y);
+        }
+        return;
+      }
+      if (this.appPanel.isOpen) {
+        if (this.inScreen(point)) {
+          this.appPanel.pointerDown(point.x, point.y);
         }
         return;
       }
@@ -638,9 +843,20 @@ export class Game {
         }
         return;
       }
+      if (this.isPlaying() && !this.sessionEnding && this.activeScript()?.pointerDown?.(point.x, point.y)) {
+        return;
+      }
       const arrow = this.sideArrows.hitAt(point.x, point.y);
       if (arrow) {
         void this.onSideArrow(arrow);
+        return;
+      }
+      if (this.inScreen(point) && this.scene instanceof StageScene && this.scene.helpAt(point.x, point.y)) {
+        const url = this.content.contentAssetUrl('/shared/audio/click.wav');
+        if (url) {
+          this.audio.playSound(url, 0.7);
+        }
+        void this.popup.show(POMODORO_HELP);
         return;
       }
       if (this.inScreen(point)) {
@@ -654,6 +870,9 @@ export class Game {
         this.paused
         || this.dialogue.isActive
         || this.popup.isOpen
+        || this.permission.isOpen
+        || this.onboarding.isOpen
+        || this.appPanel.isOpen
         || this.shop.isOpen
         || this.focusScreen.isOpen
         || this.chapterCard.isOpen
@@ -670,7 +889,9 @@ export class Game {
     });
 
     window.addEventListener('wheel', (event) => {
-      if (this.shop.isOpen) {
+      if (this.appPanel.isOpen) {
+        this.appPanel.wheel(event.deltaY);
+      } else if (this.shop.isOpen) {
         this.shop.wheel(event.deltaY);
       }
     }, { passive: true });
@@ -692,6 +913,18 @@ export class Game {
         }
         return;
       }
+      if (this.permission.isOpen) {
+        if (this.permission.keyDown(event.code)) {
+          event.preventDefault();
+        }
+        return;
+      }
+      if (this.onboarding.isOpen) {
+        if (this.onboarding.keyDown(event.code)) {
+          event.preventDefault();
+        }
+        return;
+      }
       if (this.popup.isOpen) {
         if (event.code === 'Enter' || event.code === 'Space' || event.code === 'Escape') {
           event.preventDefault();
@@ -699,7 +932,7 @@ export class Game {
         }
         return;
       }
-      if (this.focusScreen.isChoosing) {
+      if (this.focusScreen.isChoosing && !this.dialogue.isActive) {
         if (event.code === 'ArrowUp' || event.code === 'ArrowDown') {
           event.preventDefault();
           this.focusScreen.nudge(event.code === 'ArrowUp' ? -1 : 1);
@@ -721,10 +954,19 @@ export class Game {
         this.shop.close();
         return;
       }
+      if (this.appPanel.isOpen && !this.dialogue.isActive && !this.paused) {
+        if (this.appPanel.keyDown(event.code)) {
+          event.preventDefault();
+        }
+        return;
+      }
       if (event.code === 'Space') {
         event.preventDefault();
       }
-      if (PAUSE_KEYS.listening) {
+      // A script that cares whether the player touches anything hears every key first.
+      if (!this.paused && !this.sessionEnding && !this.dialogue.isActive && this.isPlaying()
+        && this.activeScript()?.keyDown?.(event.code)) {
+        event.preventDefault();
         return;
       }
       if (!this.sessionEnding && isPauseKey(event.code) && (this.paused || this.isPlaying())) {
@@ -746,7 +988,7 @@ export class Game {
         } else {
           const digit = choiceNumber(event.code);
           if (digit !== null) {
-            this.dialogue.choose(digit);
+            this.dialogue.pick(digit);
           } else if (!this.dialogue.hasChoices && (event.code === 'Space' || event.code === 'Enter')) {
             this.dialogue.advance();
           } else if (event.code === 'Escape') {
@@ -936,11 +1178,6 @@ export class Game {
           this.audio.playSound(url, cue.volume);
         }
       },
-      loadImage: async (path) => {
-        const url = this.content.assetUrl(level.id, path);
-        const image = url ? await this.assets.loadImage(url, { trim: false }) : null;
-        return image?.texture ?? null;
-      },
     });
     if (!opened) {
       return;
@@ -989,21 +1226,34 @@ export class Game {
 
   /**
    * The chapter's title card the first time, then the black screen, one minute only,
-   * then the narrator, then the level the chapter is at.
+   * then the level the chapter is at.
    * The length cannot move. That is the story.
    */
   private async runFocus(): Promise<void> {
     const plan = this.progression.nextFocus();
     if (plan.kind === 'blocked') {
-      await this.popup.show({ text: plan.message });
+      await this.popup.show({ text: plan.message, glitch: plan.glitch, tone: 'error' });
       return;
     }
     if (plan.kind === 'none') {
       console.warn('Start Focus has no level to open. Check content/chapters');
       return;
     }
+    // Asked once, as a phone does, and never before the first session: on day one the app
+    // is still just a timer. Either answer lets the session start; the story can read it later.
+    const firstId = plan.chapter.levels[0]?.levelId;
+    const isFirstLevel = firstId === plan.level.id || firstId === plan.level.localId;
+    if (!isFirstLevel && !this.state.text(CAMERA_KEY)) {
+      const answer = await this.permission.ask(CAMERA_REQUEST);
+      this.state.set(CAMERA_KEY, answer === 'allow' ? 'allowed' : 'denied');
+    }
     const { chapter, level } = plan;
     const token = ++this.focusToken;
+    if (!plan.picker) {
+      // A level that opens at once: no title card, no timer to set.
+      await this.goTo(level.id);
+      return;
+    }
     const firstTime = this.progression.needsTitleCard(chapter);
     if (firstTime) {
       await this.chapterCard.play(chapter.title, chapter.name);
@@ -1029,11 +1279,6 @@ export class Game {
     if (url) {
       this.audio.playSound(url, 0.7);
     }
-    await this.playDialogueAndWait('focus_begin');
-    if (token !== this.focusToken) {
-      this.focusScreen.close();
-      return;
-    }
     await this.goTo(level.id);
     if (token !== this.focusToken) {
       return;
@@ -1044,7 +1289,7 @@ export class Game {
     }
   }
 
-  /** 00:00. The frame fades out, a narrator closes the day, then the menu returns. */
+  /** 00:00. The frame fades out, then the menu returns. */
   private onTimerComplete(): void {
     if (this.sessionEnding || !this.isPlaying()) {
       return;
@@ -1074,14 +1319,10 @@ export class Game {
       this.sessionEnding = false;
       return;
     }
-    await this.playDialogueAndWait('focus_end');
-    if (token !== this.focusToken) {
-      this.focusScreen.close();
-      this.sessionEnding = false;
-      return;
-    }
     const unlockedShop = this.progression.completeDay();
     this.wallet.earn(DAY_COINS);
+    // A level may sum up its own day, such as a session report. Read before the menu replaces it.
+    const summary = this.activeScript()?.summary?.(unlockedShop) ?? dayCompleteMessage(unlockedShop);
     await this.goTo('menu');
     if (token !== this.focusToken) {
       return;
@@ -1091,7 +1332,33 @@ export class Game {
     if (this.currentLocation?.levelId !== 'menu') {
       return;
     }
-    await this.popup.show(dayCompleteMessage(unlockedShop));
+    if (summary) {
+      await this.popup.show(summary);
+    }
+  }
+
+  /**
+   * The coin badge lives on the menu only: never during a focus session.
+   * It also hides behind full screens: loading, focus, the chapter card, the shop (it shows its own), the app and locks.
+   */
+  private coinBadgeVisible(): boolean {
+    return this.currentLocation?.levelId === 'menu'
+      && !this.loading
+      && !this.onboarding.isOpen
+      && !this.focusScreen.isOpen
+      && !this.chapterCard.isOpen
+      && !this.shop.isOpen
+      && !this.appPanel.isOpen
+      && !this.lockScreen.isOpen;
+  }
+
+  /** A notification. One from Iris wears her portrait. */
+  private showToast(message: ToastMessage): void {
+    if (message.from === 'iris') {
+      void this.portraitTexture('Iris').then((texture) => this.toast.show(message, texture));
+      return;
+    }
+    this.toast.show(message);
   }
 
   private showNotice(text: string): Promise<void> {
@@ -1122,7 +1389,8 @@ export class Game {
 
   private startLevelScript(level: LevelDef): void {
     const create = LEVEL_SCRIPTS[level.id];
-    this.levelScript = create ? { levelId: level.id, script: create(this.levelContext(level.id)) } : null;
+    const run = ++this.scriptRun;
+    this.levelScript = create ? { levelId: level.id, script: create(this.levelContext(level.id, run)) } : null;
   }
 
   /** The script only hears the game while the player is in its level. */
@@ -1131,8 +1399,10 @@ export class Game {
     return active && this.currentLocation?.levelId === active.levelId ? active.script : null;
   }
 
-  private levelContext(levelId: string): LevelContext {
+  private levelContext(levelId: string, run: number): LevelContext {
     const game = this;
+    /** A script left behind by a restart of the same level must not touch the new run. */
+    const here = () => game.currentLocation?.levelId === levelId && game.scriptRun === run;
     return {
       content: this.content,
       state: this.state,
@@ -1140,9 +1410,9 @@ export class Game {
       lookTransition: this.lookTransition,
       focusScreen: this.focusScreen,
       get scene() {
-        return game.currentLocation?.levelId === levelId && game.scene instanceof StageScene ? game.scene : null;
+        return here() && game.scene instanceof StageScene ? game.scene : null;
       },
-      isHere: () => this.currentLocation?.levelId === levelId,
+      isHere: here,
       get sessionEnding() {
         return game.sessionEnding;
       },
@@ -1155,12 +1425,58 @@ export class Game {
       playAmbience: (path, volume = 1, fadeSeconds) => {
         this.audio.playAmbience(path ? this.content.contentAssetUrl(path) : null, volume, fadeSeconds);
       },
-      playDialogue: (knot) => this.playDialogueAndWait(knot),
+      playDialogue: (knot, options) => this.playDialogueAndWait(knot, false, options?.keepMusic),
+      showPopup: (message) => this.popup.show(message),
+      showOnboarding: (pages) => this.onboarding.show(pages),
+      toast: (message) => this.showToast(message),
+      say: (text, holdMs) => this.showToast({ from: 'iris', text, holdMs: holdMs ?? guideHoldMs(text), guide: true }),
+      openApp: (doc, onAction) => this.appPanel.open(doc, (action) => {
+        if (action.endsWith(':wrong')) {
+          this.playSfx(SFX.error, 0.6);
+        }
+        onAction?.(action);
+      }),
+      updateApp: (doc) => this.appPanel.update(doc),
+      closeApp: () => this.appPanel.close(),
+      get appPage() {
+        return game.appPanel.page;
+      },
+      fx: this.screenFx,
+      get frameSide() {
+        return game.screenSide;
+      },
+      preload: async (paths) => {
+        await Promise.all(paths.map(async (path) => {
+          const url = this.content.contentAssetUrl(path);
+          if (url) {
+            await this.assets.loadImage(url, { trim: false });
+          }
+        }));
+      },
+      titleCard: async (title, name) => {
+        await this.chapterCard.play(title, name);
+        this.chapterCard.close();
+      },
+      endDay: () => {
+        void this.endSession();
+      },
+      goMenu: async () => {
+        await this.goTo('menu');
+        this.focusScreen.close();
+        this.screenFx.clear();
+        this.sessionEnding = false;
+      },
       shake: (intensity, durationMs) => this.shakeCamera(intensity, durationMs),
       setZoomed: (zoomed) => this.camera.setZoomed(zoomed),
       setCameraLocked: (locked) => this.camera.setLocked(locked),
       cancelActions: () => {
         this.actionToken += 1;
+      },
+      openLock: (lockId) => {
+        const level = this.content.level(levelId);
+        if (level && this.currentLocation?.levelId === levelId) {
+          this.openLockPanel(level, lockId);
+        }
       },
       showSideArrows: () => this.sideArrows.show(this.content, this.assets),
       hideSideArrows: () => this.sideArrows.hide(),
@@ -1176,7 +1492,7 @@ export class Game {
     };
   }
 
-  private async playDialogueAndWait(dialogueId: string, zoom = false): Promise<void> {
+  private async playDialogueAndWait(dialogueId: string, zoom = false, keepMusic = false): Promise<void> {
     const story = this.content.story;
     if (!story || !this.content.hasKnot(dialogueId)) {
       console.warn(`Dialogue "${dialogueId}" not found`);
@@ -1187,13 +1503,18 @@ export class Game {
     if (zoom) {
       this.camera.setZoomed(true);
     }
+    this.subtitle.clear();
+    this.toast.clearGuide();
     this.events.emit('dialogue:start', { dialogueId });
+    // The music steps back while someone talks, unless the scene wants it loud.
+    this.audio.duck(keepMusic ? 1 : DIALOGUE_DUCK);
     const ending = await this.dialogue.play(story, dialogueId, (effect) => {
       this.applyInkEffect(effect);
     });
     if (token !== this.dialogueToken) {
       return;
     }
+    this.audio.duck(1);
     if (zoom) {
       this.camera.setZoomed(false);
     }
@@ -1243,6 +1564,14 @@ export class Game {
     }
   }
 
+  /** A short sound from content/shared/audio, if the file exists. */
+  private playSfx(path: string, volume: number): void {
+    const url = this.content.contentAssetUrl(path);
+    if (url) {
+      this.audio.playSound(url, volume);
+    }
+  }
+
   private syncAmbience(level: LevelDef, scene: SceneDef): void {
     const cue = scene.ambience ?? level.ambience;
     if (!cue) {
@@ -1257,7 +1586,11 @@ export class Game {
   }
 }
 
+/** Share of the music's volume left under a dialogue. */
+const DIALOGUE_DUCK = 0.4;
 const CURSOR_SCALE = 2;
+/** Silence on black before the chapter intro's first line. */
+const INTRO_BLACK_MS = 1200;
 
 /** A custom cursor image. The tip sits on the top-left pixel. */
 function cursorUrl(url: string): string {
@@ -1330,5 +1663,10 @@ function choiceNumber(code: string): number | null {
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement;
+}
+
+/** How long one of Iris's guide lines stays up: long enough to read, never a flash. */
+function guideHoldMs(text: string): number {
+  return Math.min(6500, Math.max(3200, 1400 + text.length * 55));
 }

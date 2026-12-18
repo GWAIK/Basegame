@@ -4,6 +4,7 @@ import { devTools } from '../debug/devTools';
 import { setTriggerSelection, triggerDebug } from '../debug/triggerDebug';
 import { notifySceneTransform, sceneEditor, selectSceneItem } from '../editor/sceneEditor';
 import { GAME_FONTS } from '../theme/fonts';
+import { COLOR, CSS, drawActionButton, drawActionOutline, RADIUS, SHADOW } from '../theme/palette';
 
 const MIN_SIZE = 32;
 const HANDLE_SCREEN = 14;
@@ -25,7 +26,7 @@ interface Drag {
  * Click boxes for one scene.
  * Parent root to the scene, then set onActivate to what a click does.
  * A trigger with a label draws a button. Without a label the box stays invisible.
- * With the debug panel's Show boxes on, a click selects a box instead:
+ * With the editor dock's Show boxes on, a click selects a box instead:
  * drag the box to move it, drag a handle to resize it.
  */
 export class Triggers {
@@ -456,25 +457,17 @@ function drawButton(trigger: TriggerDef, hovered: boolean): Container {
   const { left, top } = edgesOf(trigger);
   const id = trigger.id.toLowerCase();
   const isIconOnly = Math.abs(trigger.width - trigger.height) <= 24 && trigger.width <= 120;
-  const isPrimary = id === 'play' || (trigger.label ?? '').toLowerCase().includes('focus');
+  const isPrimary = id === 'play' || id.startsWith('play-') || (trigger.label ?? '').toLowerCase().includes('focus');
 
   if (id.includes('shop') && !isIconOnly) {
     return drawShopWithLabel(trigger, hovered, left);
   }
 
   const box = new Graphics();
-  const radius = isIconOnly ? Math.min(trigger.width, trigger.height) / 2 : Math.min(38, trigger.height / 2);
-
   if (isPrimary) {
-    box
-      .roundRect(left, top, trigger.width, trigger.height, radius)
-      .fill({ color: hovered ? 0xc86646 : 0xd97757, alpha: 1 })
-      .stroke({ color: 0xb95a3b, width: 2, alpha: hovered ? 0.65 : 0.35 });
+    drawActionButton(box, left, top, trigger.width - SHADOW, trigger.height - SHADOW, RADIUS, hovered);
   } else {
-    box
-      .roundRect(left, top, trigger.width, trigger.height, radius)
-      .fill({ color: hovered ? 0xefe3d5 : 0xf7efe6, alpha: 1 })
-      .stroke({ color: hovered ? 0xd97757 : 0xdecbb8, width: 2, alpha: 0.95 });
+    drawActionOutline(box, left, top, trigger.width - SHADOW, trigger.height - SHADOW, hovered);
   }
 
   const root = new Container();
@@ -490,7 +483,7 @@ function drawButton(trigger: TriggerDef, hovered: boolean): Container {
     text: labelText,
     anchor: 0.5,
     style: {
-      fill: isPrimary ? '#fffaf5' : '#4a372d',
+      fill: CSS.ink,
       fontFamily: GAME_FONTS.cozy,
       fontWeight: '700',
       fontSize: Math.max(18, Math.min(30, trigger.height * 0.38)),
@@ -515,8 +508,13 @@ function drawButton(trigger: TriggerDef, hovered: boolean): Container {
         ix - iconSize * 0.55,
         iy + iconSize * 0.75,
       ])
-      .fill({ color: 0xfffaf5 });
+      .fill({ color: CSS.ink });
     label.position.set(startX + iconSize * 1.4 + gap + label.width / 2, trigger.y);
+    // The yellow face sinks onto its shadow under the pointer; the words and the arrow go with it.
+    const sink = hovered ? SHADOW - 1 : 0;
+    playIcon.position.set(sink - SHADOW / 2, sink - SHADOW / 2);
+    label.position.x += sink - SHADOW / 2;
+    label.position.y += sink - SHADOW / 2;
     root.addChild(playIcon, label);
   } else {
     label.position.set(trigger.x, trigger.y);
@@ -532,15 +530,12 @@ function drawShopWithLabel(trigger: TriggerDef, hovered: boolean, left: number):
   const cx = left + diameter / 2;
   const cy = trigger.y;
   const plate = new Graphics();
-  plate.circle(cx, cy, diameter / 2).fill({ color: hovered ? 0xefe3d5 : 0xf7efe6 }).stroke({
-    color: hovered ? 0xd97757 : 0xdecbb8,
-    width: 2,
-  });
+  drawActionOutline(plate, left, cy - diameter / 2, diameter - SHADOW, diameter - SHADOW, hovered);
   const caption = new Text({
     text: trigger.label?.trim() || 'Shop',
     anchor: { x: 0, y: 0.5 },
     style: {
-      fill: '#4a372d',
+      fill: CSS.ink,
       fontFamily: GAME_FONTS.cozy,
       fontWeight: '700',
       fontSize: Math.max(26, Math.min(36, diameter * 0.4)),
@@ -555,30 +550,48 @@ function drawShopWithLabel(trigger: TriggerDef, hovered: boolean, left: number):
 
 function drawButtonIcon(id: string, cx: number, cy: number, r: number, hovered: boolean): Graphics {
   const icon = new Graphics();
-  const color = hovered ? 0xd97757 : 0x5c4438;
+  const color = CSS.ink;
   const strokeWidth = Math.max(2.5, r * 0.18);
 
   if (id.includes('setting')) {
+    // A real cog, one outline: 8 square-ish teeth on a ring, a round hole in the middle.
+    // The old one was spokes around a circle and read as a sun.
     const teeth = 8;
+    const outer = r * 1.08;
+    const inner = r * 0.8;
+    const step = (Math.PI * 2) / teeth;
+    const points: number[] = [];
     for (let i = 0; i < teeth; i += 1) {
-      const angle = (i * Math.PI * 2) / teeth;
-      const x1 = cx + Math.cos(angle) * (r * 0.72);
-      const y1 = cy + Math.sin(angle) * (r * 0.72);
-      const x2 = cx + Math.cos(angle) * (r * 1.08);
-      const y2 = cy + Math.sin(angle) * (r * 1.08);
-      icon.moveTo(x1, y1).lineTo(x2, y2).stroke({ color, width: strokeWidth * 1.15, cap: 'round' });
+      const a = i * step - Math.PI / 2;
+      const base = step * 0.27;
+      const top = step * 0.18;
+      points.push(
+        cx + Math.cos(a - base) * inner, cy + Math.sin(a - base) * inner,
+        cx + Math.cos(a - top) * outer, cy + Math.sin(a - top) * outer,
+        cx + Math.cos(a + top) * outer, cy + Math.sin(a + top) * outer,
+        cx + Math.cos(a + base) * inner, cy + Math.sin(a + base) * inner,
+      );
     }
-    icon.circle(cx, cy, r * 0.76).fill({ color: hovered ? 0xefe3d5 : 0xf7efe6 }).stroke({ color, width: strokeWidth });
-    icon.circle(cx, cy, r * 0.32).stroke({ color, width: strokeWidth });
+    icon.poly(points, true).fill({ color: hovered ? COLOR.action : COLOR.paper }).stroke({ color, width: strokeWidth, join: 'miter' });
+    icon.circle(cx, cy, r * 0.34).stroke({ color, width: strokeWidth });
     return icon;
   }
 
   if (id.includes('shop')) {
-    icon.roundRect(cx - r * 0.62, cy - r * 0.2, r * 1.24, r * 1.05, r * 0.22).stroke({ color, width: strokeWidth });
+    // The usual shopping bag (as in Lucide and Material): flared top, fold line, handle dipping into the bag.
+    // Drawn on a 24-unit grid centred on (12, 12), the same footprint as the gear and power icons.
+    const unit = r * 0.098;
+    const x = (gx: number) => cx + (gx - 12) * unit;
+    const y = (gy: number) => cy + (gy - 12) * unit;
+    const line = { color, width: strokeWidth, cap: 'round', join: 'round' } as const;
     icon
-      .moveTo(cx - r * 0.34, cy - r * 0.2)
-      .arc(cx, cy - r * 0.2, r * 0.34, Math.PI, 0)
-      .stroke({ color, width: strokeWidth, cap: 'round' });
+      .poly([x(6), y(2), x(18), y(2), x(21), y(6), x(21), y(22), x(3), y(22), x(3), y(6)], true)
+      .stroke(line);
+    icon.moveTo(x(3), y(6)).lineTo(x(21), y(6)).stroke(line);
+    icon
+      .moveTo(x(16), y(10))
+      .arc(x(12), y(10), 4 * unit, 0, Math.PI)
+      .stroke(line);
     return icon;
   }
 

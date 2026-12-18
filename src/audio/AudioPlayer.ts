@@ -1,4 +1,6 @@
 const FADE_SECONDS = 0.7;
+/** Seconds the bed takes to dip under a dialogue, and to come back. */
+const DUCK_SECONDS = 0.45;
 const MAX_QUEUED_SOUNDS = 8;
 
 interface Cue {
@@ -21,12 +23,17 @@ interface PlayingBed {
 export class AudioPlayer {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** Between the bed and the master: dips the music under a dialogue. Effects skip it. */
+  private bedBus: GainNode | null = null;
+  private duckLevel = 1;
   private masterVolume = 1;
   private held = false;
   private pendingAmbience: Cue | null = null;
   private readonly pendingSounds: Cue[] = [];
   private ambience: PlayingBed | null = null;
   private ambienceToken = 0;
+  /** Effects still sounding, so a level change can cut them. */
+  private readonly sounds = new Set<{ source: AudioBufferSourceNode; gain: GainNode }>();
   private readonly buffers = new Map<string, Promise<AudioBuffer | null>>();
 
   /**
@@ -75,6 +82,10 @@ export class AudioPlayer {
   }
 
   /** Scales ambience and effects together. Settings can call this later. */
+  get volume(): number {
+    return this.masterVolume;
+  }
+
   setMasterVolume(volume: number): void {
     this.masterVolume = clamp01(volume);
     if (this.master) {
@@ -116,6 +127,17 @@ export class AudioPlayer {
     return this.buffer(url).then(() => undefined);
   }
 
+  /**
+   * Dips the bed to level (1 is full) and keeps it there until called again, such as under a dialogue.
+   * Effects are not touched. A bed that starts meanwhile starts dipped.
+   */
+  duck(level: number): void {
+    this.duckLevel = clamp01(level);
+    if (this.bedBus) {
+      this.ramp(this.bedBus, this.duckLevel, DUCK_SECONDS);
+    }
+  }
+
   /** Plays a short sound over the bed. Before unlock(), it waits for the gesture. */
   playSound(url: string, volume: number): void {
     const cue = { url, volume: clamp01(volume) };
@@ -127,6 +149,20 @@ export class AudioPlayer {
       return;
     }
     void this.startSound(cue);
+  }
+
+  /** Fades out every effect still sounding. Queued ones are dropped. Called when the level changes. */
+  stopSounds(): void {
+    this.pendingSounds.length = 0;
+    const context = this.context;
+    if (!context) {
+      return;
+    }
+    for (const sound of this.sounds) {
+      this.ramp(sound.gain, 0, 0.25);
+      sound.source.stop(context.currentTime + 0.3);
+    }
+    this.sounds.clear();
   }
 
   private async crossfade(url: string, volume: number, fadeInSeconds: number): Promise<void> {
@@ -150,7 +186,7 @@ export class AudioPlayer {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(volume, now + fadeInSeconds);
     source.connect(gain);
-    gain.connect(this.master);
+    gain.connect(this.bedBus ?? this.master);
     source.start(now);
     this.ambience = { url, source, gain };
   }
@@ -197,7 +233,10 @@ export class AudioPlayer {
     source.connect(gain);
     gain.connect(master);
     source.start();
+    const sound = { source, gain };
+    this.sounds.add(sound);
     source.onended = () => {
+      this.sounds.delete(sound);
       source.disconnect();
       gain.disconnect();
     };
@@ -227,8 +266,12 @@ export class AudioPlayer {
     const master = context.createGain();
     master.gain.value = this.masterVolume;
     master.connect(context.destination);
+    const bedBus = context.createGain();
+    bedBus.gain.value = this.duckLevel;
+    bedBus.connect(master);
     this.context = context;
     this.master = master;
+    this.bedBus = bedBus;
     context.addEventListener('statechange', () => {
       if (this.held && context.state === 'running') {
         void context.suspend();

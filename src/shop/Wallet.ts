@@ -1,5 +1,5 @@
 import type { GameState } from '../state/GameState';
-import { STARTER_OWNED, shopItem } from './catalog';
+import { STARTER_OWNED, shopItem, type ShopItem } from './catalog';
 
 /**
  * Coins and bought items, kept in the game state as "coins" and "item.<id>".
@@ -10,7 +10,7 @@ export class Wallet {
 
   constructor(private readonly state: GameState) {
     state.onChange((key) => {
-      if (key === 'coins' || key.startsWith('item.')) {
+      if (key === 'coins' || key.startsWith('item.') || key.startsWith('day.')) {
         this.onChange?.();
       }
     });
@@ -22,6 +22,20 @@ export class Wallet {
 
   owns(id: string): boolean {
     return (STARTER_OWNED as readonly string[]).includes(id) || this.state.flag(`item.${id}`);
+  }
+
+  /** False while the story has not reached it yet (afterDays, afterItem). An owned item always shows. */
+  isOnSale(item: ShopItem): boolean {
+    if (this.owns(item.id)) {
+      return true;
+    }
+    if (item.afterDays !== undefined && item.chapter && this.state.number(`day.${item.chapter}`) < item.afterDays) {
+      return false;
+    }
+    if (item.afterFlag !== undefined && !this.state.flag(item.afterFlag)) {
+      return false;
+    }
+    return item.afterItem === undefined || this.owns(item.afterItem);
   }
 
   canAfford(id: string): boolean {
@@ -41,7 +55,7 @@ export class Wallet {
   /** Pays the price and keeps the item. False when it is already owned or too expensive. */
   buy(id: string): boolean {
     const item = shopItem(id);
-    if (!item || this.owns(id) || this.coins < item.price) {
+    if (!item || this.owns(id) || !this.isOnSale(item) || this.coins < item.price) {
       return false;
     }
     this.state.add('coins', -item.price);

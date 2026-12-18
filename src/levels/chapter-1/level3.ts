@@ -46,7 +46,6 @@ export const level3: LevelScriptFactory = (ctx) => {
         return;
       }
       glitched = true;
-      ctx.playSound('/shared/audio/glitch.mp3', 0.55);
       ctx.playAmbience(null, 0);
       ctx.shake(16, 420);
       const scene = ctx.scene;

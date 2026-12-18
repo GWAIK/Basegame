@@ -1,6 +1,5 @@
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { GAME_FONTS } from '../theme/fonts';
-import { TIMER_CONFIG } from '../timer/TimerConfig';
 import { COLOR, CSS, OUTLINE, RADIUS } from '../theme/palette';
 
 /**
@@ -31,10 +30,26 @@ interface Pending {
   guide: boolean;
 }
 
+/** A card on screen. slot is where it rests, eased toward its place in the stack. */
+interface Live {
+  pending: Pending;
+  card: Container;
+  height: number;
+  elapsed: number;
+  slot: number;
+}
+
+/** Iris's guide lines run beside the other notifications, so neither waits for the other. */
+type Lane = 'main' | 'guide';
+
 const APP_NAME = 'Focus Together';
 const SLIDE_MS = 320;
 const DEFAULT_HOLD_MS = 4200;
 const WIDTH = 430;
+/** Space between two stacked cards. */
+const STACK_GAP = 10;
+/** Milliseconds for a card to move up once the one above it is gone. */
+const RESTACK_MS = 90;
 
 const STYLES = {
   app: { plate: COLOR.paper, line: COLOR.ink, title: CSS.ink, text: CSS.inkSoft, muted: CSS.muted, icon: COLOR.accent },
@@ -42,16 +57,19 @@ const STYLES = {
 } as const;
 
 /**
- * Notification cards that slide down from the top of the frame, one after another.
+ * Notification cards that slide down from the top of the frame, centered.
+ * Every card rests in the same place; when one is already up, the next one stacks under it
+ * and moves up once the first is gone. App notifications queue one after another,
+ * and so do Iris's guide lines, but the two can be on screen together.
  * They never take a click, so the scene under them keeps playing.
  */
 export class Toast {
   readonly root = new Container({ label: 'toast' });
 
-  private readonly queue: Pending[] = [];
-  private current: Pending | null = null;
-  private card: Container | null = null;
-  private elapsed = 0;
+  private readonly queues: Record<Lane, Pending[]> = { main: [], guide: [] };
+  private readonly live: Record<Lane, Live | null> = { main: null, guide: null };
+  /** Cards on screen, oldest first: the oldest sits at the top. */
+  private readonly order: Live[] = [];
   private side = 1;
 
   constructor() {
@@ -59,23 +77,14 @@ export class Toast {
   }
 
   get isShowing(): boolean {
-    return this.current !== null;
+    return this.order.length > 0;
   }
 
   show(message: ToastMessage, icon: Texture | null = null): void {
     const from = message.from ?? 'app';
     const guide = message.guide ?? false;
-    if (message.replace) {
-      this.queue.length = 0;
-    } else if (guide) {
-      // Only the newest guide line matters: drop the waiting ones.
-      for (let i = this.queue.length - 1; i >= 0; i -= 1) {
-        if (this.queue[i].guide) {
-          this.queue.splice(i, 1);
-        }
-      }
-    }
-    this.queue.push({
+    const lane: Lane = guide ? 'guide' : 'main';
+    const pending: Pending = {
       message: {
         from,
         title: message.title ?? (from === 'iris' ? 'Iris' : APP_NAME),
@@ -84,88 +93,118 @@ export class Toast {
       },
       icon,
       guide,
-    });
-    if (!this.current) {
-      this.next();
-    } else if (message.replace || (guide && this.current.guide)) {
-      // Skip the slide-in: the new text takes the place of the old one at once.
-      this.next();
-      this.elapsed = SLIDE_MS;
-      this.update(0);
+    };
+    // A guide line, or a replacing card, takes the place of the one on screen at once.
+    if (message.replace || guide) {
+      this.queues[lane].length = 0;
+      const current = this.live[lane];
+      if (current) {
+        this.swap(lane, current, pending);
+        return;
+      }
+    }
+    this.queues[lane].push(pending);
+    if (!this.live[lane]) {
+      this.next(lane);
     }
   }
 
   /** Drops Iris's guide lines, on screen or waiting. Story notifications stay. */
   clearGuide(): void {
-    for (let i = this.queue.length - 1; i >= 0; i -= 1) {
-      if (this.queue[i].guide) {
-        this.queue.splice(i, 1);
-      }
-    }
-    if (this.current?.guide) {
-      this.next();
-    }
+    this.queues.guide.length = 0;
+    this.remove('guide');
   }
 
   clear(): void {
-    this.queue.length = 0;
-    this.current = null;
-    this.dropCard();
+    this.queues.main.length = 0;
+    this.queues.guide.length = 0;
+    this.remove('main');
+    this.remove('guide');
   }
 
   resize(side: number): void {
     this.side = Math.max(1, side);
-    if (this.current) {
-      this.draw();
+    for (const lane of ['main', 'guide'] as const) {
+      const current = this.live[lane];
+      if (current) {
+        this.swap(lane, current, current.pending, true);
+      }
     }
   }
 
   update(deltaMS: number): void {
-    const current = this.current;
-    if (!current || !this.card) {
+    let slotY = this.side * 0.035;
+    for (const current of [...this.order]) {
+      current.elapsed += deltaMS;
+      const hold = current.pending.message.holdMs;
+      const t = current.elapsed;
+      let shown: number;
+      if (t < SLIDE_MS) {
+        shown = ease(t / SLIDE_MS);
+      } else if (t < SLIDE_MS + hold) {
+        shown = 1;
+      } else {
+        shown = 1 - ease((t - SLIDE_MS - hold) / SLIDE_MS);
+      }
+      const isNew = current.slot < 0;
+      current.slot = isNew ? slotY : current.slot + (slotY - current.slot) * Math.min(1, deltaMS / RESTACK_MS);
+      const height = current.height;
+      current.card.y = -height + (height + current.slot) * shown;
+      current.card.alpha = Math.min(1, shown * 1.4);
+      slotY += height + STACK_GAP;
+      if (t >= SLIDE_MS * 2 + hold) {
+        const lane: Lane = current.pending.guide ? 'guide' : 'main';
+        this.remove(lane);
+        this.next(lane);
+      }
+    }
+  }
+
+  private next(lane: Lane): void {
+    const pending = this.queues[lane].shift();
+    if (!pending) {
       return;
     }
-    this.elapsed += deltaMS;
-    const total = SLIDE_MS * 2 + current.message.holdMs;
-    const t = this.elapsed;
-    let shown: number;
-    if (t < SLIDE_MS) {
-      shown = ease(t / SLIDE_MS);
-    } else if (t < SLIDE_MS + current.message.holdMs) {
-      shown = 1;
-    } else {
-      shown = 1 - ease((t - SLIDE_MS - current.message.holdMs) / SLIDE_MS);
-    }
-    const height = this.card.height;
-    this.card.y = -height + (height + restY()) * shown;
-    this.card.alpha = Math.min(1, shown * 1.4);
-    if (t >= total) {
-      this.next();
-    }
+    const card = this.draw(pending);
+    const current: Live = { pending, card, height: card.height, elapsed: 0, slot: -1 };
+    card.y = -card.height;
+    this.live[lane] = current;
+    this.order.push(current);
+    this.root.addChild(card);
   }
 
-  private next(): void {
-    this.current = this.queue.shift() ?? null;
-    this.elapsed = 0;
-    this.dropCard();
-    if (this.current) {
-      this.draw();
+  /** New words in the same place: no slide, the card stays where it is in the stack. */
+  private swap(lane: Lane, current: Live, pending: Pending, keepTime = false): void {
+    const card = this.draw(pending);
+    card.y = current.card.y;
+    card.alpha = current.card.alpha;
+    const index = this.root.getChildIndex(current.card);
+    current.card.destroy({ children: true });
+    this.root.addChildAt(card, index);
+    current.card = card;
+    current.pending = pending;
+    current.height = card.height;
+    if (!keepTime) {
+      current.elapsed = Math.min(current.elapsed, SLIDE_MS);
     }
+    this.live[lane] = current;
   }
 
-  private dropCard(): void {
-    this.card?.destroy({ children: true });
-    this.card = null;
-  }
-
-  private draw(): void {
-    const current = this.current;
+  private remove(lane: Lane): void {
+    const current = this.live[lane];
     if (!current) {
       return;
     }
-    const keepY = this.card?.y;
-    this.dropCard();
-    const style = STYLES[current.message.from];
+    this.live[lane] = null;
+    const index = this.order.indexOf(current);
+    if (index >= 0) {
+      this.order.splice(index, 1);
+    }
+    current.card.destroy({ children: true });
+  }
+
+  private draw(pending: Pending): Container {
+    const style = STYLES[pending.message.from];
     const scale = Math.min(1, (this.side - 40) / WIDTH);
     const card = new Container();
     const pad = 16;
@@ -174,7 +213,7 @@ export class Toast {
     const textWidth = WIDTH - textX - pad;
 
     const title = new Text({
-      text: current.message.title,
+      text: pending.message.title,
       style: { fill: style.title, fontFamily: GAME_FONTS.cozy, fontWeight: '700', fontSize: 16 },
     });
     const when = new Text({
@@ -182,7 +221,7 @@ export class Toast {
       style: { fill: style.muted, fontFamily: GAME_FONTS.mono, fontWeight: '600', fontSize: 11, letterSpacing: 1.5 },
     });
     const body = new Text({
-      text: current.message.text,
+      text: pending.message.text,
       style: {
         fill: style.text,
         fontFamily: GAME_FONTS.cozy,
@@ -201,15 +240,15 @@ export class Toast {
 
     const plate = new Graphics();
     // Printed like the rest of the app: hard shadow, outline, small corners.
-    plate.roundRect(4, 4, WIDTH, height, RADIUS + 1).fill({ color: COLOR.ink, alpha: current.message.from === 'app' ? 1 : 0.6 });
+    plate.roundRect(4, 4, WIDTH, height, RADIUS + 1).fill({ color: COLOR.ink, alpha: pending.message.from === 'app' ? 1 : 0.6 });
     plate.roundRect(0, 0, WIDTH, height, RADIUS + 1).fill({ color: style.plate }).stroke({ color: style.line, width: OUTLINE });
     card.addChild(plate);
 
     const iconY = pad;
-    if (current.icon) {
+    if (pending.icon) {
       const mask = new Graphics().roundRect(pad, iconY, iconSize, iconSize, RADIUS).fill(0xffffff);
-      const sprite = new Sprite(current.icon);
-      const fit = Math.max(iconSize / current.icon.width, iconSize / current.icon.height);
+      const sprite = new Sprite(pending.icon);
+      const fit = Math.max(iconSize / pending.icon.width, iconSize / pending.icon.height);
       sprite.scale.set(fit);
       sprite.anchor.set(0.5);
       sprite.position.set(pad + iconSize / 2, iconY + iconSize / 2);
@@ -222,9 +261,7 @@ export class Toast {
 
     card.scale.set(scale);
     card.x = (this.side - WIDTH * scale) / 2;
-    card.y = keepY ?? -height;
-    this.card = card;
-    this.root.addChild(card);
+    return card;
   }
 }
 
@@ -247,12 +284,4 @@ function appIcon(x: number, y: number, size: number, color: number): Graphics {
 function ease(value: number): number {
   const t = Math.min(1, Math.max(0, value));
   return 1 - (1 - t) * (1 - t) * (1 - t);
-}
-
-/**
- * Where a card rests: centered, just under the clock and Iris's grip bar,
- * so it never hides the clock she keeps pointing at.
- */
-function restY(): number {
-  return TIMER_CONFIG.top + TIMER_CONFIG.size + 30;
 }

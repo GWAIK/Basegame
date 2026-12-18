@@ -294,9 +294,8 @@ function createBackgroundPlaceholder(isMenu: boolean, compactMenu: boolean): Con
     }
 
     const cardWidth = 640;
-    const cardTop = compactMenu ? 340 : 284;
-    const cardHeight = compactMenu ? 396 : 508;
-    const dividerY = compactMenu ? 472 : 400;
+    const cardTop = compactMenu ? 326 : 270;
+    const cardHeight = compactMenu ? 432 : 544;
 
     // A printed card: hard ink shadow, ink outline, small corners.
     const shadow = new Graphics();
@@ -308,18 +307,30 @@ function createBackgroundPlaceholder(isMenu: boolean, compactMenu: boolean): Con
       .fill({ color: COLOR.paper })
       .stroke({ color: COLOR.ink, width: 4 });
 
-    // Ledger rule under the title: ink, then red pen.
-    const divider = new Graphics();
-    divider.rect(960 - cardWidth / 2 + 56, dividerY, cardWidth - 112, 4).fill({ color: COLOR.ink });
-    divider.rect(960 - cardWidth / 2 + 56, dividerY + 10, cardWidth - 112, 2).fill({ color: COLOR.accent });
-
-    root.addChild(glow, shadow, card, divider);
+    root.addChild(glow, shadow, card);
   }
   return root;
 }
 
 function createSceneText(item: TextDef, isMenu: boolean): Text {
   const isTimer = /^\d{2}:\d{2}$/.test(item.text.trim());
+  if (isMenu && item.size < 24) {
+    // A small caption on the menu card, like a tagline printed under a logo.
+    const caption = new Text({
+      text: item.text,
+      anchor: 0.5,
+      style: {
+        fill: CSS.muted,
+        fontFamily: GAME_FONTS.mono,
+        fontWeight: '600',
+        fontSize: item.size,
+        align: 'center',
+        letterSpacing: 4,
+      },
+    });
+    caption.position.set(item.x, item.y);
+    return caption;
+  }
   const text = new Text({
     text: item.text,
     anchor: 0.5,

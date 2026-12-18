@@ -8,7 +8,8 @@
       "fit": "cover",
       "look": true,
       "texts": [
-        { "text": "Focus Together with Iris", "x": 960, "y": 364, "size": 48 }
+        { "text": "Focus Together with Iris", "x": 960, "y": 350, "size": 48 },
+        { "text": "A POMODORO APP", "x": 960, "y": 404, "size": 17 }
       ],
       "triggers": [
         {
@@ -16,7 +17,7 @@
           "once": false,
           "label": "Start Focus",
           "x": 960,
-          "y": 594,
+          "y": 622,
           "width": 340,
           "height": 78,
           "actions": [
@@ -29,7 +30,7 @@
           "once": false,
           "label": "Shop",
           "x": 968,
-          "y": 476,
+          "y": 510,
           "width": 230,
           "height": 84,
           "actions": [
@@ -42,7 +43,7 @@
           "once": false,
           "label": "Settings",
           "x": 908,
-          "y": 704,
+          "y": 730,
           "width": 68,
           "height": 68,
           "actions": [
@@ -55,7 +56,7 @@
           "once": false,
           "label": "Quit",
           "x": 1012,
-          "y": 704,
+          "y": 730,
           "width": 68,
           "height": 68,
           "actions": [

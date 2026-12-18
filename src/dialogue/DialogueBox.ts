@@ -34,7 +34,17 @@ export class DialogueBox {
   private readonly speaker: Text;
   private readonly body: Text;
   private readonly choiceRows: Container[] = [];
+  /** The replies as written, for typing them out. The buttons show them in capitals. */
+  private choiceLabels: readonly string[] = [];
   private selectedChoice = 0;
+  /** The reply being typed out, or null while the list is up. */
+  private typing: { label: string; typed: number; error: boolean } | null = null;
+  private readonly typeRow = new Container();
+  private readonly typePlate = new Graphics();
+  private readonly typeGhost: Text;
+  private readonly typeDone: Text;
+  private readonly typeCaret = new Graphics();
+  private readonly typeHint: Text;
   private portraitKey = '';
   private viewWidth = 800;
   private viewHeight = 600;
@@ -63,6 +73,23 @@ export class DialogueBox {
       },
     });
 
+    const typeStyle = {
+      fill: '#ffffff',
+      fontFamily: GAME_FONTS.cozy,
+      fontWeight: '700' as const,
+      fontSize: 24,
+      letterSpacing: 0.4,
+    };
+    this.typeGhost = new Text({ text: '', style: { ...typeStyle } });
+    this.typeGhost.alpha = 0.28;
+    this.typeDone = new Text({ text: '', style: { ...typeStyle } });
+    this.typeHint = new Text({
+      text: 'Type your reply.  Enter to send.  Esc to go back.',
+      style: { fill: '#d9d2c6', fontFamily: GAME_FONTS.mono, fontWeight: '500', fontSize: 13, letterSpacing: 0.8 },
+    });
+    this.typeRow.addChild(this.typePlate, this.typeGhost, this.typeDone, this.typeCaret, this.typeHint);
+    this.typeRow.visible = false;
+
     this.portraitSprite.anchor.set(0.5);
     this.portraitSprite.visible = false;
     this.portraitSprite.mask = this.portraitMask;
@@ -71,7 +98,7 @@ export class DialogueBox {
     this.portrait.eventMode = 'none';
 
     this.choiceDim.visible = false;
-    this.root.addChild(this.choiceDim, this.plate, this.portrait, this.speaker, this.rule, this.body);
+    this.root.addChild(this.choiceDim, this.plate, this.portrait, this.speaker, this.rule, this.body, this.typeRow);
     this.root.visible = false;
     this.root.eventMode = 'none';
     ui.addChild(this.root);
@@ -114,11 +141,43 @@ export class DialogueBox {
   setChoices(labels: readonly string[]): void {
     this.clearChoices();
     this.selectedChoice = 0;
+    this.choiceLabels = labels;
     labels.forEach((label, index) => {
       this.choiceRows.push(createChoice(label, index));
       this.root.addChild(this.choiceRows[this.choiceRows.length - 1]);
     });
     this.root.visible = true;
+    this.layout();
+  }
+
+  get isTyping(): boolean {
+    return this.typing !== null;
+  }
+
+  /** Swaps the list for one reply to type out: its words in faint letters, filled in as they are typed. */
+  startTyping(index: number): void {
+    const row = this.choiceRows[index];
+    if (!row) {
+      return;
+    }
+    this.selectedChoice = index;
+    this.typing = { label: this.choiceLabels[index] ?? '', typed: 0, error: false };
+    this.layout();
+  }
+
+  /** Back to the list, nothing typed. */
+  stopTyping(): void {
+    this.typing = null;
+    this.layout();
+  }
+
+  /** How much of the reply is typed, and whether the last key was wrong. */
+  setTyped(typed: number, error: boolean): void {
+    if (!this.typing) {
+      return;
+    }
+    this.typing.typed = typed;
+    this.typing.error = error;
     this.layout();
   }
 
@@ -176,6 +235,8 @@ export class DialogueBox {
       row.destroy({ children: true });
     }
     this.choiceRows.length = 0;
+    this.typing = null;
+    this.typeRow.visible = false;
   }
 
   private layout(): void {
@@ -184,6 +245,7 @@ export class DialogueBox {
       return;
     }
     this.choiceDim.visible = false;
+    this.typeRow.visible = false;
 
     this.speaker.style.fontSize = DIALOGUE_CONFIG.nameSize;
     this.body.style.fontSize = DIALOGUE_CONFIG.textSize;
@@ -261,12 +323,52 @@ export class DialogueBox {
     this.portrait.visible = false;
 
     const width = Math.min(CHOICE_WIDTH, Math.max(320, this.viewWidth - 160));
+    if (this.typing) {
+      this.layoutTyping(width);
+      return;
+    }
+    this.typeRow.visible = false;
     const gap = 22;
     let cursor = 0;
     this.choiceRows.forEach((row, index) => {
+      row.visible = true;
       cursor += layoutChoice(row, width, cursor, index === this.selectedChoice) + gap;
     });
     const height = Math.max(0, cursor - gap);
+    const left = (this.viewWidth - width) / 2;
+    const top = (this.viewHeight - height) / 2;
+    this.root.position.set(left, top);
+    this.choiceDim.clear().rect(-left, -top, this.viewWidth, this.viewHeight).fill({ color: 0x000000, alpha: CHOICE_DIM_ALPHA });
+    this.choiceDim.visible = true;
+  }
+
+  /** One wide yellow-edged field: the reply ghosted in, the typed part in white, a caret after it. */
+  private layoutTyping(width: number): void {
+    const typing = this.typing;
+    if (!typing) {
+      return;
+    }
+    for (const row of this.choiceRows) {
+      row.visible = false;
+    }
+    const padX = 26;
+    const fieldH = 64;
+    this.typeGhost.text = typing.label;
+    this.typeDone.text = typing.label.slice(0, typing.typed);
+    const textY = (fieldH - this.typeGhost.height) / 2;
+    this.typeGhost.position.set(padX, textY);
+    this.typeDone.position.set(padX, textY);
+    this.typeDone.style.fill = typing.error ? '#ff6b5e' : '#ffffff';
+    const caretX = padX + (typing.typed > 0 ? this.typeDone.width : 0) + 2;
+    this.typeCaret.clear().rect(caretX, textY + 2, 3, this.typeGhost.height - 4).fill({ color: COLOR.action });
+    this.typePlate.clear();
+    this.typePlate.rect(0, 0, width, fieldH).fill({ color: CHOICE_PLATE, alpha: 0.92 });
+    this.typePlate.rect(0, 0, 4, fieldH).fill({ color: typing.error ? 0xff6b5e : COLOR.action });
+    this.typePlate.rect(0, fieldH - 2, width, 2).fill({ color: typing.error ? 0xff6b5e : COLOR.action, alpha: 0.8 });
+    this.typeHint.position.set(4, fieldH + 12);
+    this.typeRow.visible = true;
+    this.typeRow.position.set(0, 0);
+    const height = fieldH + 12 + this.typeHint.height;
     const left = (this.viewWidth - width) / 2;
     const top = (this.viewHeight - height) / 2;
     this.root.position.set(left, top);

@@ -874,7 +874,8 @@ export class Game {
     }, { passive: true });
 
     window.addEventListener('keydown', (event) => {
-      if (event.repeat || isTypingTarget(event.target)) {
+      const heldBackspace = event.key === 'Backspace' && this.dialogue.isTyping;
+      if ((event.repeat && !heldBackspace) || isTypingTarget(event.target)) {
         return;
       }
       this.audio.unlock();
@@ -937,6 +938,18 @@ export class Game {
         }
         return;
       }
+      // A reply being typed out takes every key, before pause or the level hears it.
+      if (this.dialogue.isTyping && !this.paused) {
+        event.preventDefault();
+        const result = this.dialogue.typeKey(event.key);
+        if (result === 'typed' || result === 'sent') {
+          const url = this.content.contentAssetUrl('/shared/audio/click.wav');
+          if (url) {
+            this.audio.playSound(url, result === 'sent' ? 0.6 : 0.18);
+          }
+        }
+        return;
+      }
       if (event.code === 'Space') {
         event.preventDefault();
       }
@@ -965,7 +978,7 @@ export class Game {
         } else {
           const digit = choiceNumber(event.code);
           if (digit !== null) {
-            this.dialogue.choose(digit);
+            this.dialogue.pick(digit);
           } else if (!this.dialogue.hasChoices && (event.code === 'Space' || event.code === 'Enter')) {
             this.dialogue.advance();
           } else if (event.code === 'Escape') {

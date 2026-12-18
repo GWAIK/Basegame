@@ -327,7 +327,7 @@ Iris: So go look around with the arrows and bring it back to me if you find it, 
 ### L'autre pièce
 - **Décor** : une chambre sombre avec un vieux coffre au sol, fermé par un cadenas (`chest-closed`).
 - Cliquer sur le coffre ouvre le **cadenas à 4 chiffres**, intitulé « An old chest ».
-- Le code est **0417**, sa date de naissance. Elle figure sur sa page dans les réglages : « Date of birth: Apr 17, 2001 », surlignée.
+- Le code est **1118**, sa date de naissance. Elle figure sur sa page dans les réglages : « Date of birth: Nov 18, 2001 », surlignée.
 - Le timer reste cliquable pour ouvrir les réglages.
 
 **La première fois qu'on entre dans la pièce**, Iris reconnaît le coffre (dialogue, sa voix seule, on voit toujours le coffre) :
@@ -444,7 +444,7 @@ On clique sur **Play**. Pas d'écran de timer : on arrive directement dans la sc
 - **Companion**
   - Status : Focused
   - Full name : Iris V.
-  - Date of birth : Apr 17, 2001 (surligné en session 4 : code du coffre)
+  - Date of birth : Nov 18, 2001 (surligné en session 4 : code du coffre)
   - Companion since : Oct 31, 2019 (surligné en session 3 : mot de passe)
   - Restorations : 46
 - **About Iris**

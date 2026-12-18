@@ -2,8 +2,8 @@ import type { AppDoc, AppRow } from '../../app/AppPanel';
 
 /** The Diagnostics PIN: the day Iris sat down, Oct 31. It sits at the bottom of the history. */
 export const DIAGNOSTICS_PIN = '1031';
-/** The chest padlock in session 4: Iris's birthday, Apr 17. It sits on her page in the settings. */
-export const BOX_CODE = [0, 4, 1, 7] as const;
+/** The chest padlock in session 4: Iris's birthday, Nov 18. It sits on her page in the settings. */
+export const BOX_CODE = [1, 1, 1, 8] as const;
 
 /** People Iris reached out to before the player. Each time the app restored her, and they left. */
 const BEFORE_YOU: readonly { user: string; when: string; end: string }[] = [
@@ -49,7 +49,7 @@ export function settingsApp(options: SettingsOptions): AppDoc {
           { kind: 'info', label: 'Status', value: 'Focused', tone: 'good' },
           { kind: 'info', label: 'Full name', value: 'Iris V.' },
           // Highlighted: the clue for this session's lock (session 3 the password, session 4 the chest).
-          { kind: 'info', label: 'Date of birth', value: 'Apr 17, 2001', clue: options.session >= 4 },
+          { kind: 'info', label: 'Date of birth', value: 'Nov 18, 2001', clue: options.session >= 4 },
           { kind: 'info', label: 'Companion since', value: 'Oct 31, 2019', clue: options.session === 3 },
           { kind: 'info', label: 'Restorations', value: '46', tone: 'alert' },
           { kind: 'section', text: 'About Iris' },
